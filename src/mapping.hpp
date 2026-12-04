@@ -12,4 +12,6 @@ struct Mapping {
 };
 std::vector<Mapping> loadMappings(const std::string &path);
 bool saveMappings(const std::string &path, const std::vector<Mapping> &);
+std::string loadLastDevice(const std::string &settingsPath);
+void saveLastDevice(const std::string &settingsPath, const std::string &port);
 }

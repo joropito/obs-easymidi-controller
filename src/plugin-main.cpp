@@ -9,7 +9,9 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMetaObject>
+#include <QPointer>
 #include <QPushButton>
+#include <QSlider>
 #include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -23,6 +25,7 @@
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("easymidi", "en-US")
 using namespace easymidi;
+#define TQ(k) QString::fromUtf8(obs_module_text(k))
 
 static std::vector<DeviceProfile> g_profiles;
 static const DeviceProfile *g_dev = nullptr;
@@ -35,16 +38,18 @@ static QPushButton *g_learnBtn = nullptr;
 static std::vector<Mapping> g_maps;
 static std::map<std::pair<int, int>, int> g_sent;  // (tipo,número) -> último valor enviado
 static bool g_learn = false;
+static std::string g_settingsPath, g_wantPort, g_connectedPort;
+static QComboBox *g_combo = nullptr;
 static std::string g_mapPath;
 
 struct ActionDef { const char *id, *label; bool needsTarget; };
 static const ActionDef ACTIONS[] = {
-  {"scene", "Cambiar a escena", true},
-  {"mute", "Silenciar / activar fuente", true},
-  {"volume", "Volumen de fuente", true},
-  {"tbar", "Transición manual (slider)", true},
-  {"stream", "Iniciar / parar stream", false},
-  {"record", "Iniciar / parar grabación", false},
+  {"scene", "Action.scene", true},
+  {"mute", "Action.mute", true},
+  {"volume", "Action.volume", true},
+  {"tbar", "Action.tbar", true},
+  {"stream", "Action.stream", false},
+  {"record", "Action.record", false},
 };
 static const ActionDef *actionDef(const std::string &id) {
   for (auto &a : ACTIONS) if (id == a.id) return &a;
@@ -81,7 +86,8 @@ static std::vector<std::string> transitionNames() {  // solo las que admiten T-b
   obs_frontend_get_transitions(&l);
   for (size_t i = 0; i < l.sources.num; ++i) {
     obs_source_t *s = l.sources.array[i];
-    if (std::string(obs_source_get_id(s)) != "cut_transition") v.push_back(obs_source_get_name(s));
+    std::string id = obs_source_get_id(s);
+    if (id != "cut_transition" && id != "obs_stinger_transition") v.push_back(obs_source_get_name(s));
   }
   obs_frontend_source_list_free(&l);
   return v;
@@ -165,6 +171,19 @@ static void finishTbar() {
   if (!ok && !g_tbarTarget.empty()) forceCutTo(g_tbarTarget); else endTransition();
   requestRefresh();
 }
+// OBS: obs_frontend_set_tbar_position() NO actualiza el slider interno y obs_frontend_release_tbar() lee ese valor (0):
+// por eso al soltar creía que se cancelaba y volvía a la escena original. Se maneja el slider real, igual que el mouse.
+static QPointer<QSlider> g_tbarW;
+static QSlider *tbarWidget() {
+  if (g_tbarW) return g_tbarW;
+  auto *w = static_cast<QWidget *>(obs_frontend_get_main_window());
+  if (!w) return nullptr;
+  for (auto *s : w->findChildren<QSlider *>())
+    if (s->property("themeID").toString() == "tBarSlider") { g_tbarW = s; break; }
+  return g_tbarW;
+}
+static void tbarSet(int pos) { if (auto *s = tbarWidget()) s->setValue(pos); else obs_frontend_set_tbar_position(pos); }
+static void tbarRelease() { if (auto *s = tbarWidget()) Q_EMIT s->sliderReleased(); else obs_frontend_release_tbar(); }
 static void moveTbar(const Mapping &m, int value) {
   if (g_tbarEndPending) return;  // esperando a que OBS termine la transición anterior
   if (!studio()) obs_frontend_set_preview_program_mode(true);
@@ -179,12 +198,12 @@ static void moveTbar(const Mapping &m, int value) {
       if (!same) if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) { obs_frontend_set_current_transition(t); obs_source_release(t); }
     }
   }
-  obs_frontend_set_tbar_position(v * 1023 / 127);
-  if (v == 127) {
-    obs_frontend_release_tbar(); g_tbarFlip = !g_tbarFlip; g_tbarEndPending = true;
+  tbarSet(v * 1023 / 127);
+  if (v == 127) {  // OBS completa la transición al soltar cerca del final; la verificación posterior es solo una red de seguridad
+    tbarRelease(); g_tbarFlip = !g_tbarFlip; g_tbarEndPending = true;
     QTimer::singleShot(300, g_dock, []() { finishTbar(); });
   } else if (v == 0) {  // volvió al inicio sin completar: se cancela
-    obs_frontend_release_tbar(); g_tbarActive = false; endTransition();
+    tbarRelease(); g_tbarActive = false; endTransition();
   }
 }
 static float volToUnit(float mul) { return std::cbrt(mul); }  // curva de fader tipo OBS (cúbica)
@@ -261,9 +280,21 @@ static void clearAllLeds() {  // al conectar: apaga todo y vuelve a calcular
 }
 
 // ---- Tabla de mapeos
+static QString controlText(const Control &c) {  // "Button 1 (layer A)" en el idioma de OBS
+  QString base = QString::fromStdString(c.label);
+  const std::string &id = c.id;
+  if (id.rfind("button_", 0) == 0) base = TQ("Label.button") + " " + QString::fromStdString(id.substr(7));
+  else if (id == "fader") base = TQ("Label.fader");
+  else if (id.rfind("enc", 0) == 0 && id.size() > 4) {
+    bool push = id.find("_push") != std::string::npos;
+    base = TQ("Label.encoder") + " " + QString(id[3]) + " (" + TQ(push ? "Label.push" : "Label.turn") + ")";
+  }
+  return QString("%1 (%2 %3)").arg(base, TQ("Label.layer"), QString::fromStdString(c.layer));
+}
 static QString controlLabel(const Mapping &m) {
-  if (g_dev) if (auto *c = g_dev->find(m.control, m.layer)) return QString("%1 (capa %2)").arg(c->label.c_str(), c->layer.c_str());
-  return QString("%1 (capa %2)").arg(m.control.c_str(), m.layer.c_str());
+  for (auto &pr : g_profiles)  // funciona aunque el controlador aún no esté conectado
+    if (auto *c = pr.find(m.control, m.layer)) return controlText(*c);
+  return QString("%1 (%2 %3)").arg(m.control.c_str(), TQ("Label.layer"), m.layer.c_str());
 }
 static void fillTargets(QComboBox *cb, const std::string &action, const std::string &current) {
   cb->clear();
@@ -282,13 +313,13 @@ static void rebuildTable() {
     g_table->insertRow((int)r);
     g_table->setItem((int)r, 0, new QTableWidgetItem(controlLabel(g_maps[r])));
     auto *act = new QComboBox();
-    for (auto &a : ACTIONS) act->addItem(a.label, a.id);
+    for (auto &a : ACTIONS) act->addItem(TQ(a.label), a.id);
     act->setCurrentIndex(act->findData(QString::fromStdString(g_maps[r].action)));
     auto *tgt = new QComboBox();
     fillTargets(tgt, g_maps[r].action, g_maps[r].target);
     g_table->setCellWidget((int)r, 1, act);
     auto *dst = new QComboBox();
-    dst->addItem("Programa", "program"); dst->addItem("Preview", "preview");
+    dst->addItem(TQ("Dest.program"), "program"); dst->addItem(TQ("Dest.preview"), "preview");
     dst->setCurrentIndex(dst->findData(QString::fromStdString(g_maps[r].dest)));
     dst->setEnabled(g_maps[r].action == "scene");
     g_table->setCellWidget((int)r, 2, tgt);
@@ -323,14 +354,14 @@ static void onMidi(const MidiEvent &e) {
   QMetaObject::invokeMethod(g_dock, [e]() {
     if (!g_dev) return;
     const Control *c = g_dev->lookupInput(e.msg, e.number);
-    if (!c) { logLine(QString("%1 %2 = %3 (sin perfil)").arg(e.msg.c_str()).arg(e.number).arg(e.value)); return; }
+    if (!c) { logLine(QString("%1 %2 = %3 (%4)").arg(e.msg.c_str()).arg(e.number).arg(e.value).arg(TQ("Log.noprofile"))); return; }
     if (c->type == "button")
-      logLine(QString("%1 (capa %2) %3").arg(c->label.c_str(), c->layer.c_str(), e.pressed() ? "pulsado" : "soltado"));
+      logLine(QString("%1 %2").arg(controlText(*c), TQ(e.pressed() ? "Log.pressed" : "Log.released")));
     else
-      logLine(QString("%1 (capa %2) = %3").arg(c->label.c_str(), c->layer.c_str()).arg(e.value));
+      logLine(QString("%1 = %2").arg(controlText(*c)).arg(e.value));
     if (g_learn) {
       if (c->type == "button" && !e.pressed()) return;
-      g_learn = false; g_learnBtn->setText("＋ Aprender control"); g_status->setText("✔ Control añadido");
+      g_learn = false; g_learnBtn->setText(TQ("UI.learn")); g_status->setText(TQ("Status.added"));
       addMapping(*c); return;
     }
     for (auto &m : g_maps) if (m.control == c->id && m.layer == c->layer) execute(m, e);
@@ -348,10 +379,11 @@ static void connectDevice(const QString &port) {
     for (size_t i = 0; i < outs.size(); ++i)
       for (auto &m : g_dev->match)
         if (QString::fromStdString(outs[i]).contains(QString::fromStdString(m), Qt::CaseInsensitive)) oi = (int)i;
-  if (ii < 0 || !g_midi->openInput(ii, onMidi)) { g_status->setText("No se pudo abrir la entrada MIDI"); return; }
+  if (ii < 0 || !g_midi->openInput(ii, onMidi)) { g_status->setText(TQ("Status.openfail")); return; }
   if (oi >= 0) g_midi->openOutput(oi);
-  g_status->setText(g_dev ? QString("✔ Dispositivo homologado: %1").arg(g_dev->name.c_str())
-                          : QString("Dispositivo no homologado (modo genérico)"));
+  g_status->setText(g_dev ? TQ("Status.connected").arg(g_dev->name.c_str()) : TQ("Status.generic"));
+  g_connectedPort = port.toStdString();
+  saveLastDevice(g_settingsPath, g_connectedPort);
   rebuildTable(); clearAllLeds(); refreshFeedback();
 }
 
@@ -376,43 +408,51 @@ bool obs_module_load(void) {
     g_mapPath = p; bfree(p);
     QDir().mkpath(QFileInfo(QString::fromStdString(g_mapPath)).absolutePath());
     g_maps = loadMappings(g_mapPath);
+    g_settingsPath = QFileInfo(QString::fromStdString(g_mapPath)).absolutePath().toStdString() + "/settings.json";
+    g_wantPort = loadLastDevice(g_settingsPath);
+    blog(LOG_INFO, "[EasyMIDI] %zu mapeos cargados de %s; último dispositivo: '%s'", g_maps.size(), g_mapPath.c_str(), g_wantPort.c_str());
   }
 
   g_midi = new MidiIO();
   g_dock = new QWidget();
   auto *lay = new QVBoxLayout(g_dock);
   auto *combo = new QComboBox();
-  auto *refresh = new QPushButton("Actualizar dispositivos");
-  g_status = new QLabel("Elige tu controlador");
-  g_learnBtn = new QPushButton("＋ Aprender control");
-  auto *del = new QPushButton("Eliminar seleccionado");
+  g_combo = combo;
+  auto *refresh = new QPushButton(TQ("UI.refresh"));
+  g_status = new QLabel(TQ("Status.choose"));
+  g_learnBtn = new QPushButton(TQ("UI.learn"));
+  auto *del = new QPushButton(TQ("UI.delete"));
   g_table = new QTableWidget(0, 4);
-  g_table->setHorizontalHeaderLabels({"Cuando uso…", "Hacer…", "Sobre…", "Destino"});
+  g_table->setHorizontalHeaderLabels({TQ("UI.col.when"), TQ("UI.col.do"), TQ("UI.col.on"), TQ("UI.col.dest")});
   g_table->horizontalHeader()->setStretchLastSection(true);
   g_table->setSelectionBehavior(QAbstractItemView::SelectRows);
   g_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
   g_log = new QListWidget();
   auto *row = new QHBoxLayout(); row->addWidget(g_learnBtn); row->addWidget(del);
-  lay->addWidget(new QLabel("Controlador MIDI"));
+  lay->addWidget(new QLabel(TQ("UI.midi")));
   lay->addWidget(combo); lay->addWidget(refresh); lay->addWidget(g_status);
   lay->addLayout(row); lay->addWidget(g_table, 2);
-  lay->addWidget(new QLabel("Monitor")); lay->addWidget(g_log, 1);
+  lay->addWidget(new QLabel(TQ("UI.monitor"))); lay->addWidget(g_log, 1);
 
   auto fill = [combo]() {
-    combo->clear(); combo->addItem("— ninguno —");
+    combo->clear(); combo->addItem(TQ("UI.none"));
     for (auto &n : g_midi->inputs()) combo->addItem(QString::fromStdString(n));
   };
   fill(); rebuildTable();
   QObject::connect(refresh, &QPushButton::clicked, g_dock, fill);
   QObject::connect(combo, &QComboBox::activated, g_dock, [combo](int i) {
-    if (i <= 0) { g_midi->close(); g_dev = nullptr; g_status->setText("Desconectado"); return; }
+    if (i <= 0) {
+      g_midi->close(); g_dev = nullptr; g_connectedPort.clear(); g_wantPort.clear(); saveLastDevice(g_settingsPath, "");
+      g_status->setText(TQ("Status.disconnected")); return;
+    }
+    g_wantPort = combo->itemText(i).toStdString();
     connectDevice(combo->itemText(i));
   });
   QObject::connect(g_learnBtn, &QPushButton::clicked, g_dock, []() {
-    if (!g_dev) { g_status->setText("Primero elige tu controlador"); return; }
+    if (!g_dev) { g_status->setText(TQ("Status.pickfirst")); return; }
     g_learn = !g_learn;
-    g_learnBtn->setText(g_learn ? "Toca un control en tu dispositivo… (cancelar)" : "＋ Aprender control");
-    g_status->setText(g_learn ? "Esperando…" : "Cancelado");
+    g_learnBtn->setText(g_learn ? TQ("UI.learning") : TQ("UI.learn"));
+    g_status->setText(g_learn ? TQ("Status.waiting") : TQ("Status.cancelled"));
   });
   QObject::connect(del, &QPushButton::clicked, g_dock, []() {
     int r = g_table->currentRow();
@@ -426,10 +466,17 @@ bool obs_module_load(void) {
   QObject::connect(g_fbFast, &QTimer::timeout, g_dock, []() { refreshFeedback(); });
   QObject::connect(g_fbSlow, &QTimer::timeout, g_dock, []() { refreshFeedback(); });
   auto *timer = new QTimer(g_dock);  // estado de mute/stream/rec/volumen cambia desde OBS sin avisar
-  QObject::connect(timer, &QTimer::timeout, g_dock, []() { refreshFeedback(); });
+  QObject::connect(timer, &QTimer::timeout, g_dock, []() {
+    refreshFeedback();
+    static int tick = 0;  // reconecta solo al último dispositivo (arranque / enchufado en caliente), cada ~3 s
+    if (g_connectedPort.empty() && !g_wantPort.empty() && ++tick % 10 == 0) {
+      for (auto &n : g_midi->inputs())
+        if (n == g_wantPort) { g_combo->setCurrentText(QString::fromStdString(n)); connectDevice(QString::fromStdString(n)); break; }
+    }
+  });
   timer->start(300);
 
-  obs_frontend_add_dock_by_id("easymidi", "EasyMIDI", g_dock);
+  obs_frontend_add_dock_by_id("easymidi", obs_module_text("UI.dock"), g_dock);
   obs_frontend_add_event_callback(onFrontendEvent, nullptr);
   return true;
 }

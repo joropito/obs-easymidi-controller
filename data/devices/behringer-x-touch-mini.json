@@ -13,7 +13,7 @@
  "controls": [
   {
    "id": "enc1_turn",
-   "label": "Encoder 1 (giro)",
+   "label": "Encoder 1 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -31,7 +31,7 @@
   },
   {
    "id": "enc1_push",
-   "label": "Encoder 1 (pulsar)",
+   "label": "Encoder 1 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -41,7 +41,7 @@
   },
   {
    "id": "enc2_turn",
-   "label": "Encoder 2 (giro)",
+   "label": "Encoder 2 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -59,7 +59,7 @@
   },
   {
    "id": "enc2_push",
-   "label": "Encoder 2 (pulsar)",
+   "label": "Encoder 2 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -69,7 +69,7 @@
   },
   {
    "id": "enc3_turn",
-   "label": "Encoder 3 (giro)",
+   "label": "Encoder 3 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -87,7 +87,7 @@
   },
   {
    "id": "enc3_push",
-   "label": "Encoder 3 (pulsar)",
+   "label": "Encoder 3 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -97,7 +97,7 @@
   },
   {
    "id": "enc4_turn",
-   "label": "Encoder 4 (giro)",
+   "label": "Encoder 4 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -115,7 +115,7 @@
   },
   {
    "id": "enc4_push",
-   "label": "Encoder 4 (pulsar)",
+   "label": "Encoder 4 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -125,7 +125,7 @@
   },
   {
    "id": "enc5_turn",
-   "label": "Encoder 5 (giro)",
+   "label": "Encoder 5 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -143,7 +143,7 @@
   },
   {
    "id": "enc5_push",
-   "label": "Encoder 5 (pulsar)",
+   "label": "Encoder 5 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -153,7 +153,7 @@
   },
   {
    "id": "enc6_turn",
-   "label": "Encoder 6 (giro)",
+   "label": "Encoder 6 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -171,7 +171,7 @@
   },
   {
    "id": "enc6_push",
-   "label": "Encoder 6 (pulsar)",
+   "label": "Encoder 6 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -181,7 +181,7 @@
   },
   {
    "id": "enc7_turn",
-   "label": "Encoder 7 (giro)",
+   "label": "Encoder 7 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -199,7 +199,7 @@
   },
   {
    "id": "enc7_push",
-   "label": "Encoder 7 (pulsar)",
+   "label": "Encoder 7 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -209,7 +209,7 @@
   },
   {
    "id": "enc8_turn",
-   "label": "Encoder 8 (giro)",
+   "label": "Encoder 8 (turn)",
    "type": "encoder",
    "layer": "A",
    "input": {
@@ -227,7 +227,7 @@
   },
   {
    "id": "enc8_push",
-   "label": "Encoder 8 (pulsar)",
+   "label": "Encoder 8 (push)",
    "type": "button",
    "layer": "A",
    "input": {
@@ -237,7 +237,7 @@
   },
   {
    "id": "button_1",
-   "label": "Botón 1",
+   "label": "Button 1",
    "type": "button",
    "layer": "A",
    "input": {
@@ -256,7 +256,7 @@
   },
   {
    "id": "button_2",
-   "label": "Botón 2",
+   "label": "Button 2",
    "type": "button",
    "layer": "A",
    "input": {
@@ -275,7 +275,7 @@
   },
   {
    "id": "button_3",
-   "label": "Botón 3",
+   "label": "Button 3",
    "type": "button",
    "layer": "A",
    "input": {
@@ -294,7 +294,7 @@
   },
   {
    "id": "button_4",
-   "label": "Botón 4",
+   "label": "Button 4",
    "type": "button",
    "layer": "A",
    "input": {
@@ -313,7 +313,7 @@
   },
   {
    "id": "button_5",
-   "label": "Botón 5",
+   "label": "Button 5",
    "type": "button",
    "layer": "A",
    "input": {
@@ -332,7 +332,7 @@
   },
   {
    "id": "button_6",
-   "label": "Botón 6",
+   "label": "Button 6",
    "type": "button",
    "layer": "A",
    "input": {
@@ -351,7 +351,7 @@
   },
   {
    "id": "button_7",
-   "label": "Botón 7",
+   "label": "Button 7",
    "type": "button",
    "layer": "A",
    "input": {
@@ -370,7 +370,7 @@
   },
   {
    "id": "button_8",
-   "label": "Botón 8",
+   "label": "Button 8",
    "type": "button",
    "layer": "A",
    "input": {
@@ -389,7 +389,7 @@
   },
   {
    "id": "button_9",
-   "label": "Botón 9",
+   "label": "Button 9",
    "type": "button",
    "layer": "A",
    "input": {
@@ -408,7 +408,7 @@
   },
   {
    "id": "button_10",
-   "label": "Botón 10",
+   "label": "Button 10",
    "type": "button",
    "layer": "A",
    "input": {
@@ -427,7 +427,7 @@
   },
   {
    "id": "button_11",
-   "label": "Botón 11",
+   "label": "Button 11",
    "type": "button",
    "layer": "A",
    "input": {
@@ -446,7 +446,7 @@
   },
   {
    "id": "button_12",
-   "label": "Botón 12",
+   "label": "Button 12",
    "type": "button",
    "layer": "A",
    "input": {
@@ -465,7 +465,7 @@
   },
   {
    "id": "button_13",
-   "label": "Botón 13",
+   "label": "Button 13",
    "type": "button",
    "layer": "A",
    "input": {
@@ -484,7 +484,7 @@
   },
   {
    "id": "button_14",
-   "label": "Botón 14",
+   "label": "Button 14",
    "type": "button",
    "layer": "A",
    "input": {
@@ -503,7 +503,7 @@
   },
   {
    "id": "button_15",
-   "label": "Botón 15",
+   "label": "Button 15",
    "type": "button",
    "layer": "A",
    "input": {
@@ -522,7 +522,7 @@
   },
   {
    "id": "button_16",
-   "label": "Botón 16",
+   "label": "Button 16",
    "type": "button",
    "layer": "A",
    "input": {
@@ -551,7 +551,7 @@
   },
   {
    "id": "enc1_turn",
-   "label": "Encoder 1 (giro)",
+   "label": "Encoder 1 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -569,7 +569,7 @@
   },
   {
    "id": "enc1_push",
-   "label": "Encoder 1 (pulsar)",
+   "label": "Encoder 1 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -579,7 +579,7 @@
   },
   {
    "id": "enc2_turn",
-   "label": "Encoder 2 (giro)",
+   "label": "Encoder 2 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -597,7 +597,7 @@
   },
   {
    "id": "enc2_push",
-   "label": "Encoder 2 (pulsar)",
+   "label": "Encoder 2 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -607,7 +607,7 @@
   },
   {
    "id": "enc3_turn",
-   "label": "Encoder 3 (giro)",
+   "label": "Encoder 3 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -625,7 +625,7 @@
   },
   {
    "id": "enc3_push",
-   "label": "Encoder 3 (pulsar)",
+   "label": "Encoder 3 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -635,7 +635,7 @@
   },
   {
    "id": "enc4_turn",
-   "label": "Encoder 4 (giro)",
+   "label": "Encoder 4 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -653,7 +653,7 @@
   },
   {
    "id": "enc4_push",
-   "label": "Encoder 4 (pulsar)",
+   "label": "Encoder 4 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -663,7 +663,7 @@
   },
   {
    "id": "enc5_turn",
-   "label": "Encoder 5 (giro)",
+   "label": "Encoder 5 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -681,7 +681,7 @@
   },
   {
    "id": "enc5_push",
-   "label": "Encoder 5 (pulsar)",
+   "label": "Encoder 5 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -691,7 +691,7 @@
   },
   {
    "id": "enc6_turn",
-   "label": "Encoder 6 (giro)",
+   "label": "Encoder 6 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -709,7 +709,7 @@
   },
   {
    "id": "enc6_push",
-   "label": "Encoder 6 (pulsar)",
+   "label": "Encoder 6 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -719,7 +719,7 @@
   },
   {
    "id": "enc7_turn",
-   "label": "Encoder 7 (giro)",
+   "label": "Encoder 7 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -737,7 +737,7 @@
   },
   {
    "id": "enc7_push",
-   "label": "Encoder 7 (pulsar)",
+   "label": "Encoder 7 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -747,7 +747,7 @@
   },
   {
    "id": "enc8_turn",
-   "label": "Encoder 8 (giro)",
+   "label": "Encoder 8 (turn)",
    "type": "encoder",
    "layer": "B",
    "input": {
@@ -765,7 +765,7 @@
   },
   {
    "id": "enc8_push",
-   "label": "Encoder 8 (pulsar)",
+   "label": "Encoder 8 (push)",
    "type": "button",
    "layer": "B",
    "input": {
@@ -775,7 +775,7 @@
   },
   {
    "id": "button_1",
-   "label": "Botón 1",
+   "label": "Button 1",
    "type": "button",
    "layer": "B",
    "input": {
@@ -794,7 +794,7 @@
   },
   {
    "id": "button_2",
-   "label": "Botón 2",
+   "label": "Button 2",
    "type": "button",
    "layer": "B",
    "input": {
@@ -813,7 +813,7 @@
   },
   {
    "id": "button_3",
-   "label": "Botón 3",
+   "label": "Button 3",
    "type": "button",
    "layer": "B",
    "input": {
@@ -832,7 +832,7 @@
   },
   {
    "id": "button_4",
-   "label": "Botón 4",
+   "label": "Button 4",
    "type": "button",
    "layer": "B",
    "input": {
@@ -851,7 +851,7 @@
   },
   {
    "id": "button_5",
-   "label": "Botón 5",
+   "label": "Button 5",
    "type": "button",
    "layer": "B",
    "input": {
@@ -870,7 +870,7 @@
   },
   {
    "id": "button_6",
-   "label": "Botón 6",
+   "label": "Button 6",
    "type": "button",
    "layer": "B",
    "input": {
@@ -889,7 +889,7 @@
   },
   {
    "id": "button_7",
-   "label": "Botón 7",
+   "label": "Button 7",
    "type": "button",
    "layer": "B",
    "input": {
@@ -908,7 +908,7 @@
   },
   {
    "id": "button_8",
-   "label": "Botón 8",
+   "label": "Button 8",
    "type": "button",
    "layer": "B",
    "input": {
@@ -927,7 +927,7 @@
   },
   {
    "id": "button_9",
-   "label": "Botón 9",
+   "label": "Button 9",
    "type": "button",
    "layer": "B",
    "input": {
@@ -946,7 +946,7 @@
   },
   {
    "id": "button_10",
-   "label": "Botón 10",
+   "label": "Button 10",
    "type": "button",
    "layer": "B",
    "input": {
@@ -965,7 +965,7 @@
   },
   {
    "id": "button_11",
-   "label": "Botón 11",
+   "label": "Button 11",
    "type": "button",
    "layer": "B",
    "input": {
@@ -984,7 +984,7 @@
   },
   {
    "id": "button_12",
-   "label": "Botón 12",
+   "label": "Button 12",
    "type": "button",
    "layer": "B",
    "input": {
@@ -1003,7 +1003,7 @@
   },
   {
    "id": "button_13",
-   "label": "Botón 13",
+   "label": "Button 13",
    "type": "button",
    "layer": "B",
    "input": {
@@ -1022,7 +1022,7 @@
   },
   {
    "id": "button_14",
-   "label": "Botón 14",
+   "label": "Button 14",
    "type": "button",
    "layer": "B",
    "input": {
@@ -1041,7 +1041,7 @@
   },
   {
    "id": "button_15",
-   "label": "Botón 15",
+   "label": "Button 15",
    "type": "button",
    "layer": "B",
    "input": {
@@ -1060,7 +1060,7 @@
   },
   {
    "id": "button_16",
-   "label": "Botón 16",
+   "label": "Button 16",
    "type": "button",
    "layer": "B",
    "input": {
