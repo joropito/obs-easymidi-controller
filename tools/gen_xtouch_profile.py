@@ -14,4 +14,4 @@ layer("A",1,0,8,9)
 layer("B",11,24,32,10)
 p={"id":"behringer-x-touch-mini","name":"BEHRINGER X-TOUCH MINI","match":["X-TOUCH MINI"],
 "setup_hint":"Usar modo Standard (no MC).","default_channel":11,"layers":["A","B"],"controls":C}
-json.dump(p,open("devices/behringer-x-touch-mini.json","w"),indent=1,ensure_ascii=False)
+json.dump(p,open("data/data/devices/behringer-x-touch-mini.json","w"),indent=1,ensure_ascii=False)

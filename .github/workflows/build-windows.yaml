@@ -1,0 +1,38 @@
+name: Build Windows installer
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset windows-ci-x64
+      - name: Build
+        run: cmake --build --preset windows-ci-x64 --config RelWithDebInfo
+      - name: Stage plugin
+        shell: pwsh
+        run: |
+          cmake --install build_x64 --config RelWithDebInfo --prefix "$PWD/release/easymidi"
+          Get-ChildItem -Recurse release | Select-Object FullName
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $v = (Get-Content buildspec.json | ConvertFrom-Json).version
+          $env:EASYMIDI_VERSION = $v
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\easymidi.iss
+          Compress-Archive -Path release\easymidi -DestinationPath "dist\EasyMIDI-$v-windows-x64-portable.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: easymidi-windows
+          path: dist/*
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
