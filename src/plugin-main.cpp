@@ -184,10 +184,20 @@ static QSlider *tbarWidget() {
 }
 static void tbarSet(int pos) { if (auto *s = tbarWidget()) s->setValue(pos); else obs_frontend_set_tbar_position(pos); }
 static void tbarRelease() { if (auto *s = tbarWidget()) Q_EMIT s->sliderReleased(); else obs_frontend_release_tbar(); }
+static bool g_tbarCompleted = false;
+static int g_tbarLastRaw = -1;
 static void moveTbar(const Mapping &m, int value) {
   if (g_tbarEndPending) return;  // esperando a que OBS termine la transición anterior
   if (!studio()) obs_frontend_set_preview_program_mode(true);
-  int v = g_tbarFlip ? 127 - value : value;
+
+  if (g_tbarCompleted) {
+    // Ignorar cualquier mensaje en el mismo extremo/dirección hasta que el fader empiece a volver
+    if ((g_tbarFlip && value >= 127) || (!g_tbarFlip && value <= 0)) { g_tbarLastRaw = value; return; }
+    g_tbarCompleted = false;
+  }
+  g_tbarLastRaw = value;
+
+  int v = g_tbarFlip ? (127 - value) : value;  // 0..127 siempre creciente hacia 127
   if (!g_tbarActive) {
     if (v == 0 || g_transitioning) return;  // en reposo / hay otra transición en curso
     g_tbarActive = true; g_tbarTarget = previewSceneName();
@@ -198,12 +208,22 @@ static void moveTbar(const Mapping &m, int value) {
       if (!same) if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) { obs_frontend_set_current_transition(t); obs_source_release(t); }
     }
   }
-  tbarSet(v * 1023 / 127);
-  if (v == 127) {  // OBS completa la transición al soltar cerca del final; la verificación posterior es solo una red de seguridad
-    tbarRelease(); g_tbarFlip = !g_tbarFlip; g_tbarEndPending = true;
-    QTimer::singleShot(300, g_dock, []() { finishTbar(); });
-  } else if (v == 0) {  // volvió al inicio sin completar: se cancela
-    tbarRelease(); g_tbarActive = false; endTransition();
+
+  int pos = v * 1024 / 127;
+  if (v >= 127) {
+    tbarSet(1024);
+    obs_frontend_release_tbar();
+    g_tbarCompleted = true;
+    g_tbarFlip = !g_tbarFlip;
+    g_tbarEndPending = true;
+    QTimer::singleShot(150, g_dock, []() { finishTbar(); });
+  } else if (v <= 0) {
+    tbarSet(0);
+    obs_frontend_release_tbar();
+    g_tbarActive = false;
+    endTransition();
+  } else {
+    tbarSet(pos);
   }
 }
 static float volToUnit(float mul) { return std::cbrt(mul); }  // curva de fader tipo OBS (cúbica)
