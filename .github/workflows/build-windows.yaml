@@ -26,7 +26,7 @@ jobs:
           $env:EASYMIDI_VERSION = $v
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\easymidi.iss
-          Compress-Archive -Path release\easymidi -DestinationPath "dist\EasyMIDI-$v-windows-x64-portable.zip"
+          Compress-Archive -Path release\easymidi\easymidi -DestinationPath "dist\EasyMIDI-$v-windows-x64-portable.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: easymidi-windows

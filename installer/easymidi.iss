@@ -17,6 +17,6 @@ OutputBaseFilename=EasyMIDI-{#AppVersion}-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
 [Files]
-Source: "..\release\easymidi\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\release\easymidi\easymidi\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Messages]
 FinishedLabel=EasyMIDI se instaló. Cierra y vuelve a abrir OBS Studio y busca el dock en Docks > EasyMIDI.
