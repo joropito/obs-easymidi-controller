@@ -60,7 +60,7 @@ static void logLine(const QString &s) {
   g_log->insertItem(0, s);
   while (g_log->count() > 200) delete g_log->takeItem(g_log->count() - 1);
 }
-static void saveMaps() { saveMappings(g_mapPath, g_maps); }
+static void saveMaps() { if (!saveMappings(g_mapPath, g_maps)) blog(LOG_WARNING, "[EasyMIDI] No se pudo guardar %s", g_mapPath.c_str()); }
 
 // ---- OBS helpers
 static std::vector<std::string> sceneNames() {
@@ -208,8 +208,19 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     uiSetTbar(1024);
     g_tbarCompleted = true;
     g_tbarFlip = !g_tbarFlip;
+    QTimer::singleShot(50, g_dock, []() {
+      uiReleaseTbar();
+      g_tbarActive = false;
+      endTransition();
+      requestRefresh();
+    });
+  } else if (val <= 2) {
+    uiSetTbar(0);
+    uiReleaseTbar();
+    g_tbarActive = false;
+    endTransition();
   } else {
-    int mappedPos = (val <= 2) ? 0 : (val - 2) * 1024 / (125 - 2);
+    int mappedPos = (val - 2) * 1024 / (125 - 2);
     uiSetTbar(mappedPos);
   }
 }
