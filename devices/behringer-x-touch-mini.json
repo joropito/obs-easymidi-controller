@@ -1,0 +1,1091 @@
+{
+ "id": "behringer-x-touch-mini",
+ "name": "BEHRINGER X-TOUCH MINI",
+ "match": [
+  "X-TOUCH MINI"
+ ],
+ "setup_hint": "Usar modo Standard (no MC).",
+ "default_channel": 11,
+ "layers": [
+  "A",
+  "B"
+ ],
+ "controls": [
+  {
+   "id": "enc1_turn",
+   "label": "Encoder 1 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 1
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 1,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc1_push",
+   "label": "Encoder 1 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 0
+   }
+  },
+  {
+   "id": "enc2_turn",
+   "label": "Encoder 2 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 2
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 2,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc2_push",
+   "label": "Encoder 2 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 1
+   }
+  },
+  {
+   "id": "enc3_turn",
+   "label": "Encoder 3 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 3
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 3,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc3_push",
+   "label": "Encoder 3 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 2
+   }
+  },
+  {
+   "id": "enc4_turn",
+   "label": "Encoder 4 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 4
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 4,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc4_push",
+   "label": "Encoder 4 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 3
+   }
+  },
+  {
+   "id": "enc5_turn",
+   "label": "Encoder 5 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 5
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 5,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc5_push",
+   "label": "Encoder 5 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 4
+   }
+  },
+  {
+   "id": "enc6_turn",
+   "label": "Encoder 6 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 6
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 6,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc6_push",
+   "label": "Encoder 6 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 5
+   }
+  },
+  {
+   "id": "enc7_turn",
+   "label": "Encoder 7 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 7
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 7,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc7_push",
+   "label": "Encoder 7 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 6
+   }
+  },
+  {
+   "id": "enc8_turn",
+   "label": "Encoder 8 (giro)",
+   "type": "encoder",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 8
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 8,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc8_push",
+   "label": "Encoder 8 (pulsar)",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 7
+   }
+  },
+  {
+   "id": "button_1",
+   "label": "Botón 1",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 8
+   },
+   "led": {
+    "msg": "note",
+    "number": 8,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_2",
+   "label": "Botón 2",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 9
+   },
+   "led": {
+    "msg": "note",
+    "number": 9,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_3",
+   "label": "Botón 3",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 10
+   },
+   "led": {
+    "msg": "note",
+    "number": 10,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_4",
+   "label": "Botón 4",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 11
+   },
+   "led": {
+    "msg": "note",
+    "number": 11,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_5",
+   "label": "Botón 5",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 12
+   },
+   "led": {
+    "msg": "note",
+    "number": 12,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_6",
+   "label": "Botón 6",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 13
+   },
+   "led": {
+    "msg": "note",
+    "number": 13,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_7",
+   "label": "Botón 7",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 14
+   },
+   "led": {
+    "msg": "note",
+    "number": 14,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_8",
+   "label": "Botón 8",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 15
+   },
+   "led": {
+    "msg": "note",
+    "number": 15,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_9",
+   "label": "Botón 9",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 16
+   },
+   "led": {
+    "msg": "note",
+    "number": 16,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_10",
+   "label": "Botón 10",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 17
+   },
+   "led": {
+    "msg": "note",
+    "number": 17,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_11",
+   "label": "Botón 11",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 18
+   },
+   "led": {
+    "msg": "note",
+    "number": 18,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_12",
+   "label": "Botón 12",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 19
+   },
+   "led": {
+    "msg": "note",
+    "number": 19,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_13",
+   "label": "Botón 13",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 20
+   },
+   "led": {
+    "msg": "note",
+    "number": 20,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_14",
+   "label": "Botón 14",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 21
+   },
+   "led": {
+    "msg": "note",
+    "number": 21,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_15",
+   "label": "Botón 15",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 22
+   },
+   "led": {
+    "msg": "note",
+    "number": 22,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_16",
+   "label": "Botón 16",
+   "type": "button",
+   "layer": "A",
+   "input": {
+    "msg": "note",
+    "number": 23
+   },
+   "led": {
+    "msg": "note",
+    "number": 23,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "fader",
+   "label": "Fader",
+   "type": "fader",
+   "layer": "A",
+   "input": {
+    "msg": "cc",
+    "number": 9
+   }
+  },
+  {
+   "id": "enc1_turn",
+   "label": "Encoder 1 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 11
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 11,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc1_push",
+   "label": "Encoder 1 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 24
+   }
+  },
+  {
+   "id": "enc2_turn",
+   "label": "Encoder 2 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 12
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 12,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc2_push",
+   "label": "Encoder 2 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 25
+   }
+  },
+  {
+   "id": "enc3_turn",
+   "label": "Encoder 3 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 13
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 13,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc3_push",
+   "label": "Encoder 3 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 26
+   }
+  },
+  {
+   "id": "enc4_turn",
+   "label": "Encoder 4 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 14
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 14,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc4_push",
+   "label": "Encoder 4 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 27
+   }
+  },
+  {
+   "id": "enc5_turn",
+   "label": "Encoder 5 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 15
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 15,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc5_push",
+   "label": "Encoder 5 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 28
+   }
+  },
+  {
+   "id": "enc6_turn",
+   "label": "Encoder 6 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 16
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 16,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc6_push",
+   "label": "Encoder 6 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 29
+   }
+  },
+  {
+   "id": "enc7_turn",
+   "label": "Encoder 7 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 17
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 17,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc7_push",
+   "label": "Encoder 7 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 30
+   }
+  },
+  {
+   "id": "enc8_turn",
+   "label": "Encoder 8 (giro)",
+   "type": "encoder",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 18
+   },
+   "ring": {
+    "msg": "cc",
+    "number": 18,
+    "range": [
+     0,
+     127
+    ]
+   }
+  },
+  {
+   "id": "enc8_push",
+   "label": "Encoder 8 (pulsar)",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 31
+   }
+  },
+  {
+   "id": "button_1",
+   "label": "Botón 1",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 32
+   },
+   "led": {
+    "msg": "note",
+    "number": 32,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_2",
+   "label": "Botón 2",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 33
+   },
+   "led": {
+    "msg": "note",
+    "number": 33,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_3",
+   "label": "Botón 3",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 34
+   },
+   "led": {
+    "msg": "note",
+    "number": 34,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_4",
+   "label": "Botón 4",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 35
+   },
+   "led": {
+    "msg": "note",
+    "number": 35,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_5",
+   "label": "Botón 5",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 36
+   },
+   "led": {
+    "msg": "note",
+    "number": 36,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_6",
+   "label": "Botón 6",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 37
+   },
+   "led": {
+    "msg": "note",
+    "number": 37,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_7",
+   "label": "Botón 7",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 38
+   },
+   "led": {
+    "msg": "note",
+    "number": 38,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_8",
+   "label": "Botón 8",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 39
+   },
+   "led": {
+    "msg": "note",
+    "number": 39,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_9",
+   "label": "Botón 9",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 40
+   },
+   "led": {
+    "msg": "note",
+    "number": 40,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_10",
+   "label": "Botón 10",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 41
+   },
+   "led": {
+    "msg": "note",
+    "number": 41,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_11",
+   "label": "Botón 11",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 42
+   },
+   "led": {
+    "msg": "note",
+    "number": 42,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_12",
+   "label": "Botón 12",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 43
+   },
+   "led": {
+    "msg": "note",
+    "number": 43,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_13",
+   "label": "Botón 13",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 44
+   },
+   "led": {
+    "msg": "note",
+    "number": 44,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_14",
+   "label": "Botón 14",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 45
+   },
+   "led": {
+    "msg": "note",
+    "number": 45,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_15",
+   "label": "Botón 15",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 46
+   },
+   "led": {
+    "msg": "note",
+    "number": 46,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "button_16",
+   "label": "Botón 16",
+   "type": "button",
+   "layer": "B",
+   "input": {
+    "msg": "note",
+    "number": 47
+   },
+   "led": {
+    "msg": "note",
+    "number": 47,
+    "states": {
+     "off": 0,
+     "on": 1,
+     "blink": 2
+    }
+   }
+  },
+  {
+   "id": "fader",
+   "label": "Fader",
+   "type": "fader",
+   "layer": "B",
+   "input": {
+    "msg": "cc",
+    "number": 10
+   }
+  }
+ ]
+}
