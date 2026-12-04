@@ -7,7 +7,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(RTMIDI REQUIRED IMPORTED_TARGET rtmidi)
 
 # Núcleo sin dependencias de OBS (testeable solo)
-add_library(easymidi_core STATIC src/device_profile.cpp src/midi_io.cpp)
+add_library(easymidi_core STATIC src/device_profile.cpp src/midi_io.cpp src/mapping.cpp)
 target_include_directories(easymidi_core PUBLIC src)
 target_link_libraries(easymidi_core PUBLIC nlohmann_json::nlohmann_json PkgConfig::RTMIDI)
 
