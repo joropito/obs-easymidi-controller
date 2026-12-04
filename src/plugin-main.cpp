@@ -181,18 +181,16 @@ static void uiReleaseTbar() {
     obs_frontend_release_tbar();
   }, nullptr, false);
 }
-static bool g_tbarCompleted = false;
+static bool g_tbarDone = false;
 static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
-  int val = g_tbarFlip ? (127 - rawMidi) : rawMidi;
-
-  if (g_tbarCompleted) {
-    if (val <= 3) return;  // absorbe rebotes mecánicos (127/126/125) en el tope físico
-    g_tbarCompleted = false;
+  int v = g_tbarFlip ? (127 - rawMidi) : rawMidi;
+  if (g_tbarDone) {
+    if (v == 0) return;  // sigue en el extremo donde terminó
+    g_tbarDone = false;
   }
-
   if (!g_tbarActive) {
-    if (val <= 2 || g_transitioning) return;
+    if (v == 0 || g_transitioning) return;
     g_tbarActive = true;
     if (!m.target.empty()) {
       obs_source_t *cur = obs_frontend_get_current_transition();
@@ -203,10 +201,10 @@ static void moveTbar(const Mapping &m, int rawMidi) {
       }
     }
   }
-
-  if (val >= 125) {
-    uiSetTbar(1024);
-    g_tbarCompleted = true;
+  int pos = std::min(1024, (int)std::lround(v * 1024.0 / 127.0));
+  uiSetTbar(pos);
+  if (pos == 1024) {
+    g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     QTimer::singleShot(50, g_dock, []() {
       uiReleaseTbar();
@@ -214,14 +212,10 @@ static void moveTbar(const Mapping &m, int rawMidi) {
       endTransition();
       requestRefresh();
     });
-  } else if (val <= 2) {
-    uiSetTbar(0);
+  } else if (pos == 0) {
     uiReleaseTbar();
     g_tbarActive = false;
     endTransition();
-  } else {
-    int mappedPos = (val - 2) * 1024 / (125 - 2);
-    uiSetTbar(mappedPos);
   }
 }
 static float volToUnit(float mul) { return std::cbrt(mul); }  // curva de fader tipo OBS (cúbica)
@@ -458,6 +452,10 @@ bool obs_module_load(void) {
   auto fill = [combo]() {
     combo->clear(); combo->addItem(TQ("UI.none"));
     for (auto &n : g_midi->inputs()) combo->addItem(QString::fromStdString(n));
+    if (!g_wantPort.empty()) {
+      int idx = combo->findText(QString::fromStdString(g_wantPort));
+      if (idx > 0) { combo->setCurrentIndex(idx); if (g_connectedPort != g_wantPort) connectDevice(combo->itemText(idx)); }
+    }
   };
   fill(); rebuildTable();
   QObject::connect(refresh, &QPushButton::clicked, g_dock, fill);
