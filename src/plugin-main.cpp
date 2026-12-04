@@ -148,8 +148,8 @@ static std::string previewSceneName() {
 }
 // ---- Estado de transiciones: serializa las acciones para que preview/programa/LEDs no se desincronicen
 static bool g_tbarFlip = false;  // el slider físico va y vuelve: alternamos el sentido para que siempre avance 0→1023
-static bool g_transitioning = false, g_tbarActive = false, g_tbarEndPending = false;
-static std::string g_qPreview, g_qProgram, g_tbarTarget, g_restoreTransition;
+static bool g_transitioning = false, g_tbarActive = false;
+static std::string g_qPreview, g_qProgram, g_restoreTransition;
 static QTimer *g_transTimer = nullptr, *g_fbFast = nullptr, *g_fbSlow = nullptr;
 static void refreshFeedback();
 static void requestRefresh() {  // coalesce ráfagas; el segundo disparo re-afirma los LED por si el equipo los cambió solo
@@ -188,52 +188,12 @@ static void endTransition() {  // fin de transición: aplica lo último que se p
   }
   if (!g_qProgram.empty()) { std::string n = g_qProgram; g_qProgram.clear(); doProgram(n); }
 }
-// Bug conocido del T-bar: al llegar al final OBS puede volver a la escena original.
-// Solución: si el programa no es el destino, se fuerza un Corte al destino (invisible: la pantalla ya mostraba el destino).
-static void forceCutTo(const std::string &target) {
-  obs_source_t *cut = nullptr;
-  obs_frontend_source_list l = {};
-  obs_frontend_get_transitions(&l);
-  for (size_t i = 0; i < l.sources.num && !cut; ++i)
-    if (std::string(obs_source_get_id(l.sources.array[i])) == "cut_transition") cut = obs_source_get_ref(l.sources.array[i]);
-  obs_frontend_source_list_free(&l);
-  obs_source_t *s = obs_get_source_by_name(target.c_str());
-  if (cut && s) {
-    obs_source_t *cur = obs_frontend_get_current_transition();
-    g_restoreTransition = cur ? obs_source_get_name(cur) : "";
-    obs_source_release(cur);
-    g_transitioning = true; g_transTimer->start(400);
-    obs_frontend_set_current_transition(cut);
-    obs_frontend_set_current_preview_scene(s);
-    obs_frontend_preview_program_trigger_transition();
-  } else endTransition();
-  obs_source_release(cut); obs_source_release(s);
-}
-static void finishTbar() {
-  if (!g_tbarEndPending) return;
-  g_tbarEndPending = false; g_tbarActive = false;
-  obs_source_t *cur = obs_frontend_get_current_scene();
-  bool ok = cur && obs_source_get_name(cur) == g_tbarTarget;
-  obs_source_release(cur);
-  if (!ok && !g_tbarTarget.empty()) forceCutTo(g_tbarTarget); else endTransition();
-  requestRefresh();
-}
-static void uiSetTbar(int pos) {
-  obs_queue_task(OBS_TASK_UI, [](void *d) {
-    obs_frontend_set_tbar_position((int)(intptr_t)d);
-  }, (void *)(intptr_t)pos, false);
-}
-static void uiReleaseTbar() {
-  obs_queue_task(OBS_TASK_UI, [](void *) {
-    obs_frontend_release_tbar();
-  }, nullptr, false);
-}
 static bool g_tbarDone = false;
 static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
   int v = g_tbarFlip ? (127 - rawMidi) : rawMidi;
   if (g_tbarDone) {
-    if (v == 0) return;  // sigue en el extremo donde terminó
+    if (v <= 2) return;  // histéresis para absorber rebotes físicos al invertir g_tbarFlip
     g_tbarDone = false;
   }
   if (!g_tbarActive) {
@@ -248,28 +208,22 @@ static void moveTbar(const Mapping &m, int rawMidi) {
       }
     }
   }
-  int pos = std::min(1024, (int)std::lround(v * 1024.0 / 127.0));
-  obs_source_t *curP = obs_frontend_get_current_scene();
-  std::string progN = curP ? obs_source_get_name(curP) : "";
-  obs_source_release(curP);
-  logLine(QString("TBar raw=%1 v=%2 pos=%3 | obs=%4 | %5 -> %6 | flip=%7 act=%8")
-          .arg(rawMidi).arg(v).arg(pos).arg(obs_frontend_get_tbar_position())
-          .arg(QString::fromStdString(progN), QString::fromStdString(previewSceneName()))
-          .arg(g_tbarFlip).arg(g_tbarActive));
-  uiSetTbar(pos);
-  if (pos == 1024) {
+  if (v >= 127) {
+    obs_frontend_set_tbar_position(1023);
+    obs_frontend_release_tbar();
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
-    QTimer::singleShot(50, g_dock, []() {
-      uiReleaseTbar();
-      g_tbarActive = false;
-      endTransition();
-      requestRefresh();
-    });
-  } else if (pos == 0) {
-    uiReleaseTbar();
     g_tbarActive = false;
     endTransition();
+    requestRefresh();
+  } else if (v == 0) {
+    obs_frontend_set_tbar_position(0);
+    obs_frontend_release_tbar();
+    g_tbarActive = false;
+    endTransition();
+  } else {
+    int pos = (v * 1023) / 126;
+    obs_frontend_set_tbar_position(pos);
   }
 }
 static float volToUnit(float mul) { return std::cbrt(mul); }  // curva de fader tipo OBS (cúbica)
@@ -459,8 +413,7 @@ static void onFrontendEvent(enum obs_frontend_event ev, void *) {
     QMetaObject::invokeMethod(g_dock, []() { rebuildTable(); requestRefresh(); }, Qt::QueuedConnection);
   else if (ev == OBS_FRONTEND_EVENT_TRANSITION_STOPPED)
     QMetaObject::invokeMethod(g_dock, []() {
-      if (g_tbarActive) { uiReleaseTbar(); g_tbarActive = false; }
-      restoreTransition(); endTransition(); requestRefresh();
+      if (!g_tbarActive) { restoreTransition(); endTransition(); requestRefresh(); }
     }, Qt::QueuedConnection);
   else if (ev == OBS_FRONTEND_EVENT_SCENE_CHANGED || ev == OBS_FRONTEND_EVENT_PREVIEW_SCENE_CHANGED ||
            ev == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED || ev == OBS_FRONTEND_EVENT_STUDIO_MODE_DISABLED)
