@@ -14,10 +14,10 @@ int main(int, char **argv) {
   assert(d->find("enc8_push", "B")->input.number == 31);
   assert(d->lookupInput("cc", 18)->id == "enc8_turn");
   assert(!detect(ps, "Launchpad"));
-  std::vector<Mapping> m{{"button_1","A","scene","Cam"},{"fader","B","volume","Mic"}};
+  std::vector<Mapping> m{{"button_1","A","scene","Cam","preview"},{"fader","B","volume","Mic","program"}};
   assert(saveMappings("/tmp/em_maps.json", m));
   auto r = loadMappings("/tmp/em_maps.json");
-  assert(r.size() == 2 && r[1].target == "Mic" && r[0].action == "scene");
+  assert(r.size() == 2 && r[1].target == "Mic" && r[0].action == "scene" && r[0].dest == "preview" && r[1].dest == "program");
   std::remove("/tmp/em_maps.json");
   std::cout << "OK " << d->controls.size() << " controles\n";
 }

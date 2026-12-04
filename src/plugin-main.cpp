@@ -42,6 +42,7 @@ static const ActionDef ACTIONS[] = {
   {"scene", "Cambiar a escena", true},
   {"mute", "Silenciar / activar fuente", true},
   {"volume", "Volumen de fuente", true},
+  {"tbar", "Transición manual (slider)", true},
   {"stream", "Iniciar / parar stream", false},
   {"record", "Iniciar / parar grabación", false},
 };
@@ -73,6 +74,39 @@ static std::vector<std::string> audioSources() {
   }, &v);
   return v;
 }
+static bool studio() { return obs_frontend_preview_program_mode_active(); }
+static std::vector<std::string> transitionNames() {  // solo las que admiten T-bar (todas menos "Corte")
+  std::vector<std::string> v;
+  obs_frontend_source_list l = {};
+  obs_frontend_get_transitions(&l);
+  for (size_t i = 0; i < l.sources.num; ++i) {
+    obs_source_t *s = l.sources.array[i];
+    if (std::string(obs_source_get_id(s)) != "cut_transition") v.push_back(obs_source_get_name(s));
+  }
+  obs_frontend_source_list_free(&l);
+  return v;
+}
+static std::string previewSceneName() {
+  if (!studio()) return "";
+  obs_source_t *s = obs_frontend_get_current_preview_scene();
+  std::string n = s ? obs_source_get_name(s) : "";
+  obs_source_release(s);
+  return n;
+}
+static bool g_tbarFlip = false;  // el slider físico va y vuelve: alternamos el sentido para que siempre avance 0→1023
+static void moveTbar(const Mapping &m, int value) {
+  if (!studio()) obs_frontend_set_preview_program_mode(true);
+  if (!m.target.empty()) {
+    obs_source_t *cur = obs_frontend_get_current_transition();
+    bool same = cur && m.target == obs_source_get_name(cur);
+    obs_source_release(cur);
+    if (!same && value > 0 && value < 127)  // cambiar de transición solo al empezar a mover
+      if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) { obs_frontend_set_current_transition(t); obs_source_release(t); }
+  }
+  int v = g_tbarFlip ? 127 - value : value;
+  obs_frontend_set_tbar_position(v * 1023 / 127);
+  if (v == 127) { obs_frontend_release_tbar(); g_tbarFlip = !g_tbarFlip; }
+}
 static float volToUnit(float mul) { return std::cbrt(mul); }  // curva de fader tipo OBS (cúbica)
 
 // ---- Ejecutar una acción
@@ -84,9 +118,21 @@ static void execute(const Mapping &m, const MidiEvent &e) {
     }
     return;
   }
+  if (m.action == "tbar") { if (e.msg == "cc") moveTbar(m, e.value); return; }
   if (!e.pressed()) return;
   if (m.action == "scene") {
-    if (obs_source_t *s = obs_get_source_by_name(m.target.c_str())) { obs_frontend_set_current_scene(s); obs_source_release(s); }
+    obs_source_t *s = obs_get_source_by_name(m.target.c_str());
+    if (!s) return;
+    if (m.dest == "preview") {
+      if (!studio()) obs_frontend_set_preview_program_mode(true);
+      obs_frontend_set_current_preview_scene(s);
+    } else if (studio()) {  // Programa con modo estudio: pasa por preview y dispara la transición actual
+      obs_frontend_set_current_preview_scene(s);
+      obs_frontend_preview_program_trigger_transition();
+    } else {
+      obs_frontend_set_current_scene(s);
+    }
+    obs_source_release(s);
   } else if (m.action == "mute") {
     if (obs_source_t *s = obs_get_source_by_name(m.target.c_str())) { obs_source_set_muted(s, !obs_source_muted(s)); obs_source_release(s); }
   } else if (m.action == "stream") {
@@ -110,12 +156,13 @@ static void refreshFeedback() {
   obs_source_t *cur = obs_frontend_get_current_scene();
   std::string curName = cur ? obs_source_get_name(cur) : "";
   obs_source_release(cur);
+  std::string prevName = previewSceneName();
   for (auto &m : g_maps) {
     const Control *c = g_dev->find(m.control, m.layer);
     if (!c) continue;
     if (c->led) {
       bool on = false;
-      if (m.action == "scene") on = (m.target == curName);
+      if (m.action == "scene") on = (m.target == (m.dest == "preview" ? prevName : curName));
       else if (m.action == "stream") on = obs_frontend_streaming_active();
       else if (m.action == "record") on = obs_frontend_recording_active();
       else if (m.action == "mute") {
@@ -146,7 +193,7 @@ static void fillTargets(QComboBox *cb, const std::string &action, const std::str
   auto *def = actionDef(action);
   cb->setEnabled(def && def->needsTarget);
   if (!def || !def->needsTarget) return;
-  auto list = action == "scene" ? sceneNames() : audioSources();
+  auto list = action == "scene" ? sceneNames() : action == "tbar" ? transitionNames() : audioSources();
   for (auto &n : list) cb->addItem(QString::fromStdString(n));
   int i = cb->findText(QString::fromStdString(current));
   if (i < 0 && !current.empty()) { cb->addItem(QString::fromStdString(current)); i = cb->count() - 1; }
@@ -163,10 +210,19 @@ static void rebuildTable() {
     auto *tgt = new QComboBox();
     fillTargets(tgt, g_maps[r].action, g_maps[r].target);
     g_table->setCellWidget((int)r, 1, act);
+    auto *dst = new QComboBox();
+    dst->addItem("Programa", "program"); dst->addItem("Preview", "preview");
+    dst->setCurrentIndex(dst->findData(QString::fromStdString(g_maps[r].dest)));
+    dst->setEnabled(g_maps[r].action == "scene");
     g_table->setCellWidget((int)r, 2, tgt);
-    QObject::connect(act, &QComboBox::activated, g_table, [r, act, tgt](int) {
+    g_table->setCellWidget((int)r, 3, dst);
+    QObject::connect(dst, &QComboBox::activated, g_table, [r, dst](int) {
+      g_maps[r].dest = dst->currentData().toString().toStdString(); saveMaps(); g_sent.clear(); refreshFeedback();
+    });
+    QObject::connect(act, &QComboBox::activated, g_table, [r, act, tgt, dst](int) {
       g_maps[r].action = act->currentData().toString().toStdString();
       g_maps[r].target.clear();
+      dst->setEnabled(g_maps[r].action == "scene");
       fillTargets(tgt, g_maps[r].action, "");
       if (tgt->count()) g_maps[r].target = tgt->currentText().toStdString();
       saveMaps(); g_sent.clear(); refreshFeedback();
@@ -177,9 +233,9 @@ static void rebuildTable() {
   }
 }
 static void addMapping(const Control &c) {
-  Mapping m{c.id, c.layer, c.type == "button" ? "scene" : "volume", ""};
+  Mapping m{c.id, c.layer, c.type == "button" ? "scene" : c.type == "fader" ? "tbar" : "volume", "", "program"};
   for (size_t i = 0; i < g_maps.size(); ++i) if (g_maps[i] == m) { g_table->selectRow((int)i); return; }
-  auto list = m.action == "scene" ? sceneNames() : audioSources();
+  auto list = m.action == "scene" ? sceneNames() : m.action == "tbar" ? transitionNames() : audioSources();
   if (!list.empty()) m.target = list[0];
   g_maps.push_back(m); saveMaps(); rebuildTable();
   g_table->selectRow((int)g_maps.size() - 1);
@@ -223,8 +279,13 @@ static void connectDevice(const QString &port) {
 }
 
 static void onFrontendEvent(enum obs_frontend_event ev, void *) {
-  if (ev == OBS_FRONTEND_EVENT_SCENE_LIST_CHANGED || ev == OBS_FRONTEND_EVENT_FINISHED_LOADING)
+  if (ev == OBS_FRONTEND_EVENT_SCENE_LIST_CHANGED || ev == OBS_FRONTEND_EVENT_FINISHED_LOADING ||
+      ev == OBS_FRONTEND_EVENT_TRANSITION_LIST_CHANGED)
     QMetaObject::invokeMethod(g_dock, []() { rebuildTable(); refreshFeedback(); }, Qt::QueuedConnection);
+  else if (ev == OBS_FRONTEND_EVENT_SCENE_CHANGED || ev == OBS_FRONTEND_EVENT_PREVIEW_SCENE_CHANGED ||
+           ev == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED || ev == OBS_FRONTEND_EVENT_STUDIO_MODE_DISABLED ||
+           ev == OBS_FRONTEND_EVENT_TRANSITION_STOPPED)  // cambios hechos desde OBS: actualizar LEDs al instante
+    QMetaObject::invokeMethod(g_dock, []() { refreshFeedback(); }, Qt::QueuedConnection);
 }
 
 bool obs_module_load(void) {
@@ -247,8 +308,8 @@ bool obs_module_load(void) {
   g_status = new QLabel("Elige tu controlador");
   g_learnBtn = new QPushButton("＋ Aprender control");
   auto *del = new QPushButton("Eliminar seleccionado");
-  g_table = new QTableWidget(0, 3);
-  g_table->setHorizontalHeaderLabels({"Cuando uso…", "Hacer…", "Sobre…"});
+  g_table = new QTableWidget(0, 4);
+  g_table->setHorizontalHeaderLabels({"Cuando uso…", "Hacer…", "Sobre…", "Destino"});
   g_table->horizontalHeader()->setStretchLastSection(true);
   g_table->setSelectionBehavior(QAbstractItemView::SelectRows);
   g_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
