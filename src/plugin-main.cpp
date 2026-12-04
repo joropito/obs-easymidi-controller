@@ -3,7 +3,11 @@
 #include <obs-module.h>
 #include <QComboBox>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -60,7 +64,50 @@ static void logLine(const QString &s) {
   g_log->insertItem(0, s);
   while (g_log->count() > 200) delete g_log->takeItem(g_log->count() - 1);
 }
-static void saveMaps() { if (!saveMappings(g_mapPath, g_maps)) blog(LOG_WARNING, "[EasyMIDI] No se pudo guardar %s", g_mapPath.c_str()); }
+static std::vector<Mapping> qtLoadMappings(const std::string &path) {
+  std::vector<Mapping> v;
+  QFile f(QString::fromUtf8(path.c_str()));
+  if (!f.open(QIODevice::ReadOnly)) {
+    blog(LOG_WARNING, "[EasyMIDI] No se pudo abrir %s: %s", path.c_str(), f.errorString().toUtf8().constData());
+    return v;
+  }
+  QJsonParseError err;
+  QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
+  if (err.error != QJsonParseError::NoError || !doc.isObject()) {
+    blog(LOG_WARNING, "[EasyMIDI] Error JSON en %s: %s", path.c_str(), err.errorString().toUtf8().constData());
+    return v;
+  }
+  for (auto val : doc.object().value("mappings").toArray()) {
+    QJsonObject o = val.toObject();
+    v.push_back({o.value("control").toString().toStdString(),
+                 o.value("layer").toString().toStdString(),
+                 o.value("action").toString().toStdString(),
+                 o.value("target").toString().toStdString(),
+                 o.value("dest").toString("program").toStdString()});
+  }
+  return v;
+}
+static void saveMaps() {
+  if (g_mapPath.empty()) return;
+  QDir().mkpath(QFileInfo(QString::fromUtf8(g_mapPath.c_str())).absolutePath());
+  QJsonArray arr;
+  for (auto &m : g_maps) {
+    QJsonObject o;
+    o["control"] = QString::fromStdString(m.control);
+    o["layer"] = QString::fromStdString(m.layer);
+    o["action"] = QString::fromStdString(m.action);
+    o["target"] = QString::fromStdString(m.target);
+    o["dest"] = QString::fromStdString(m.dest);
+    arr.append(o);
+  }
+  QJsonObject root; root["mappings"] = arr;
+  QFile f(QString::fromUtf8(g_mapPath.c_str()));
+  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    blog(LOG_WARNING, "[EasyMIDI] No se pudo guardar %s: %s", g_mapPath.c_str(), f.errorString().toUtf8().constData());
+    return;
+  }
+  f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+}
 
 // ---- OBS helpers
 static std::vector<std::string> sceneNames() {
@@ -202,6 +249,13 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     }
   }
   int pos = std::min(1024, (int)std::lround(v * 1024.0 / 127.0));
+  obs_source_t *curP = obs_frontend_get_current_scene();
+  std::string progN = curP ? obs_source_get_name(curP) : "";
+  obs_source_release(curP);
+  logLine(QString("TBar raw=%1 v=%2 pos=%3 | obs=%4 | %5 -> %6 | flip=%7 act=%8")
+          .arg(rawMidi).arg(v).arg(pos).arg(obs_frontend_get_tbar_position())
+          .arg(QString::fromStdString(progN), QString::fromStdString(previewSceneName()))
+          .arg(g_tbarFlip).arg(g_tbarActive));
   uiSetTbar(pos);
   if (pos == 1024) {
     g_tbarDone = true;
@@ -422,7 +476,7 @@ bool obs_module_load(void) {
   if (char *p = obs_module_config_path("mappings.json")) {
     g_mapPath = p; bfree(p);
     QDir().mkpath(QFileInfo(QString::fromStdString(g_mapPath)).absolutePath());
-    g_maps = loadMappings(g_mapPath);
+    g_maps = qtLoadMappings(g_mapPath);
     g_settingsPath = QFileInfo(QString::fromStdString(g_mapPath)).absolutePath().toStdString() + "/settings.json";
     g_wantPort = loadLastDevice(g_settingsPath);
     blog(LOG_INFO, "[EasyMIDI] %zu mapeos cargados de %s; último dispositivo: '%s'", g_maps.size(), g_mapPath.c_str(), g_wantPort.c_str());
