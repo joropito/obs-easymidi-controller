@@ -93,19 +93,99 @@ static std::string previewSceneName() {
   obs_source_release(s);
   return n;
 }
+// ---- Estado de transiciones: serializa las acciones para que preview/programa/LEDs no se desincronicen
 static bool g_tbarFlip = false;  // el slider físico va y vuelve: alternamos el sentido para que siempre avance 0→1023
-static void moveTbar(const Mapping &m, int value) {
+static bool g_transitioning = false, g_tbarActive = false, g_tbarEndPending = false;
+static std::string g_qPreview, g_qProgram, g_tbarTarget, g_restoreTransition;
+static QTimer *g_transTimer = nullptr, *g_fbFast = nullptr, *g_fbSlow = nullptr;
+static void refreshFeedback();
+static void requestRefresh() {  // coalesce ráfagas; el segundo disparo re-afirma los LED por si el equipo los cambió solo
+  if (g_fbFast && !g_fbFast->isActive()) g_fbFast->start(25);
+  if (g_fbSlow) g_fbSlow->start(250);
+}
+static void setPreview(obs_source_t *s) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
-  if (!m.target.empty()) {
-    obs_source_t *cur = obs_frontend_get_current_transition();
-    bool same = cur && m.target == obs_source_get_name(cur);
-    obs_source_release(cur);
-    if (!same && value > 0 && value < 127)  // cambiar de transición solo al empezar a mover
-      if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) { obs_frontend_set_current_transition(t); obs_source_release(t); }
+  obs_frontend_set_current_preview_scene(s);
+}
+static void doProgram(const std::string &name) {
+  obs_source_t *s = obs_get_source_by_name(name.c_str());
+  if (!s) return;
+  obs_source_t *cur = obs_frontend_get_current_scene();
+  bool same = cur && name == obs_source_get_name(cur);
+  obs_source_release(cur);
+  if (!same) {
+    g_transitioning = true;  // se limpia con TRANSITION_STOPPED (o por el temporizador de seguridad)
+    g_transTimer->start(obs_frontend_get_transition_duration() + 400);
+    if (studio()) { obs_frontend_set_current_preview_scene(s); obs_frontend_preview_program_trigger_transition(); }
+    else obs_frontend_set_current_scene(s);
   }
+  obs_source_release(s);
+}
+static void restoreTransition() {
+  if (g_restoreTransition.empty()) return;
+  if (obs_source_t *t = obs_get_source_by_name(g_restoreTransition.c_str())) { obs_frontend_set_current_transition(t); obs_source_release(t); }
+  g_restoreTransition.clear();
+}
+static void endTransition() {  // fin de transición: aplica lo último que se pidió mientras tanto
+  if (g_tbarActive) return;
+  g_transitioning = false; g_transTimer->stop();
+  if (!g_qPreview.empty()) {
+    std::string n = g_qPreview; g_qPreview.clear();
+    if (obs_source_t *s = obs_get_source_by_name(n.c_str())) { setPreview(s); obs_source_release(s); }
+  }
+  if (!g_qProgram.empty()) { std::string n = g_qProgram; g_qProgram.clear(); doProgram(n); }
+}
+// Bug conocido del T-bar: al llegar al final OBS puede volver a la escena original.
+// Solución: si el programa no es el destino, se fuerza un Corte al destino (invisible: la pantalla ya mostraba el destino).
+static void forceCutTo(const std::string &target) {
+  obs_source_t *cut = nullptr;
+  obs_frontend_source_list l = {};
+  obs_frontend_get_transitions(&l);
+  for (size_t i = 0; i < l.sources.num && !cut; ++i)
+    if (std::string(obs_source_get_id(l.sources.array[i])) == "cut_transition") cut = obs_source_get_ref(l.sources.array[i]);
+  obs_frontend_source_list_free(&l);
+  obs_source_t *s = obs_get_source_by_name(target.c_str());
+  if (cut && s) {
+    obs_source_t *cur = obs_frontend_get_current_transition();
+    g_restoreTransition = cur ? obs_source_get_name(cur) : "";
+    obs_source_release(cur);
+    g_transitioning = true; g_transTimer->start(400);
+    obs_frontend_set_current_transition(cut);
+    obs_frontend_set_current_preview_scene(s);
+    obs_frontend_preview_program_trigger_transition();
+  } else endTransition();
+  obs_source_release(cut); obs_source_release(s);
+}
+static void finishTbar() {
+  if (!g_tbarEndPending) return;
+  g_tbarEndPending = false; g_tbarActive = false;
+  obs_source_t *cur = obs_frontend_get_current_scene();
+  bool ok = cur && obs_source_get_name(cur) == g_tbarTarget;
+  obs_source_release(cur);
+  if (!ok && !g_tbarTarget.empty()) forceCutTo(g_tbarTarget); else endTransition();
+  requestRefresh();
+}
+static void moveTbar(const Mapping &m, int value) {
+  if (g_tbarEndPending) return;  // esperando a que OBS termine la transición anterior
+  if (!studio()) obs_frontend_set_preview_program_mode(true);
   int v = g_tbarFlip ? 127 - value : value;
+  if (!g_tbarActive) {
+    if (v == 0 || g_transitioning) return;  // en reposo / hay otra transición en curso
+    g_tbarActive = true; g_tbarTarget = previewSceneName();
+    if (!m.target.empty()) {  // la transición elegida se aplica al empezar a mover
+      obs_source_t *cur = obs_frontend_get_current_transition();
+      bool same = cur && m.target == obs_source_get_name(cur);
+      obs_source_release(cur);
+      if (!same) if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) { obs_frontend_set_current_transition(t); obs_source_release(t); }
+    }
+  }
   obs_frontend_set_tbar_position(v * 1023 / 127);
-  if (v == 127) { obs_frontend_release_tbar(); g_tbarFlip = !g_tbarFlip; }
+  if (v == 127) {
+    obs_frontend_release_tbar(); g_tbarFlip = !g_tbarFlip; g_tbarEndPending = true;
+    QTimer::singleShot(300, g_dock, []() { finishTbar(); });
+  } else if (v == 0) {  // volvió al inicio sin completar: se cancela
+    obs_frontend_release_tbar(); g_tbarActive = false; endTransition();
+  }
 }
 static float volToUnit(float mul) { return std::cbrt(mul); }  // curva de fader tipo OBS (cúbica)
 
@@ -121,18 +201,13 @@ static void execute(const Mapping &m, const MidiEvent &e) {
   if (m.action == "tbar") { if (e.msg == "cc") moveTbar(m, e.value); return; }
   if (!e.pressed()) return;
   if (m.action == "scene") {
-    obs_source_t *s = obs_get_source_by_name(m.target.c_str());
-    if (!s) return;
-    if (m.dest == "preview") {
-      if (!studio()) obs_frontend_set_preview_program_mode(true);
-      obs_frontend_set_current_preview_scene(s);
-    } else if (studio()) {  // Programa con modo estudio: pasa por preview y dispara la transición actual
-      obs_frontend_set_current_preview_scene(s);
-      obs_frontend_preview_program_trigger_transition();
-    } else {
-      obs_frontend_set_current_scene(s);
+    if (g_transitioning || g_tbarActive) {  // transición en curso: se recuerda solo lo último pedido
+      (m.dest == "preview" ? g_qPreview : g_qProgram) = m.target;
+      return;
     }
-    obs_source_release(s);
+    if (m.dest == "preview") {
+      if (obs_source_t *s = obs_get_source_by_name(m.target.c_str())) { setPreview(s); obs_source_release(s); }
+    } else doProgram(m.target);
   } else if (m.action == "mute") {
     if (obs_source_t *s = obs_get_source_by_name(m.target.c_str())) { obs_source_set_muted(s, !obs_source_muted(s)); obs_source_release(s); }
   } else if (m.action == "stream") {
@@ -145,9 +220,11 @@ static void execute(const Mapping &m, const MidiEvent &e) {
 // ---- Feedback automático (se consulta el estado de OBS y solo se envía lo que cambió)
 static void sendOnce(int type, int number, int value, bool note) {
   auto key = std::make_pair(type, number);
-  auto it = g_sent.find(key);
-  if (it != g_sent.end() && it->second == value) return;
-  g_sent[key] = value;
+  if (type == 1) {  // anillos de encoder: solo si cambian (para no pelear con el giro en curso)
+    auto it = g_sent.find(key);
+    if (it != g_sent.end() && it->second == value) return;
+    g_sent[key] = value;
+  }  // LEDs: siempre se re-envían, así el controlador converge con OBS aunque se pierda un mensaje
   if (note) g_midi->sendNote(g_dev->default_channel, number, value);
   else g_midi->sendCC(g_dev->default_channel, number, value);
 }
@@ -257,7 +334,7 @@ static void onMidi(const MidiEvent &e) {
       addMapping(*c); return;
     }
     for (auto &m : g_maps) if (m.control == c->id && m.layer == c->layer) execute(m, e);
-    refreshFeedback();
+    requestRefresh();
   }, Qt::QueuedConnection);
 }
 
@@ -281,11 +358,12 @@ static void connectDevice(const QString &port) {
 static void onFrontendEvent(enum obs_frontend_event ev, void *) {
   if (ev == OBS_FRONTEND_EVENT_SCENE_LIST_CHANGED || ev == OBS_FRONTEND_EVENT_FINISHED_LOADING ||
       ev == OBS_FRONTEND_EVENT_TRANSITION_LIST_CHANGED)
-    QMetaObject::invokeMethod(g_dock, []() { rebuildTable(); refreshFeedback(); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(g_dock, []() { rebuildTable(); requestRefresh(); }, Qt::QueuedConnection);
+  else if (ev == OBS_FRONTEND_EVENT_TRANSITION_STOPPED)
+    QMetaObject::invokeMethod(g_dock, []() { restoreTransition(); endTransition(); requestRefresh(); }, Qt::QueuedConnection);
   else if (ev == OBS_FRONTEND_EVENT_SCENE_CHANGED || ev == OBS_FRONTEND_EVENT_PREVIEW_SCENE_CHANGED ||
-           ev == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED || ev == OBS_FRONTEND_EVENT_STUDIO_MODE_DISABLED ||
-           ev == OBS_FRONTEND_EVENT_TRANSITION_STOPPED)  // cambios hechos desde OBS: actualizar LEDs al instante
-    QMetaObject::invokeMethod(g_dock, []() { refreshFeedback(); }, Qt::QueuedConnection);
+           ev == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED || ev == OBS_FRONTEND_EVENT_STUDIO_MODE_DISABLED)
+    QMetaObject::invokeMethod(g_dock, []() { requestRefresh(); }, Qt::QueuedConnection);  // cambios hechos desde OBS
 }
 
 bool obs_module_load(void) {
@@ -341,6 +419,12 @@ bool obs_module_load(void) {
     if (r < 0 || r >= (int)g_maps.size()) return;
     g_maps.erase(g_maps.begin() + r); saveMaps(); rebuildTable();
   });
+  g_transTimer = new QTimer(g_dock); g_transTimer->setSingleShot(true);  // seguridad si no llega TRANSITION_STOPPED
+  QObject::connect(g_transTimer, &QTimer::timeout, g_dock, []() { restoreTransition(); endTransition(); requestRefresh(); });
+  g_fbFast = new QTimer(g_dock); g_fbFast->setSingleShot(true);
+  g_fbSlow = new QTimer(g_dock); g_fbSlow->setSingleShot(true);
+  QObject::connect(g_fbFast, &QTimer::timeout, g_dock, []() { refreshFeedback(); });
+  QObject::connect(g_fbSlow, &QTimer::timeout, g_dock, []() { refreshFeedback(); });
   auto *timer = new QTimer(g_dock);  // estado de mute/stream/rec/volumen cambia desde OBS sin avisar
   QObject::connect(timer, &QTimer::timeout, g_dock, []() { refreshFeedback(); });
   timer->start(300);
