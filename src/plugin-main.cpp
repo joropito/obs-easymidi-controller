@@ -171,59 +171,46 @@ static void finishTbar() {
   if (!ok && !g_tbarTarget.empty()) forceCutTo(g_tbarTarget); else endTransition();
   requestRefresh();
 }
-// OBS: obs_frontend_set_tbar_position() NO actualiza el slider interno y obs_frontend_release_tbar() lee ese valor (0):
-// por eso al soltar creía que se cancelaba y volvía a la escena original. Se maneja el slider real, igual que el mouse.
-static QPointer<QSlider> g_tbarW;
-static QSlider *tbarWidget() {
-  if (g_tbarW) return g_tbarW;
-  auto *w = static_cast<QWidget *>(obs_frontend_get_main_window());
-  if (!w) return nullptr;
-  for (auto *s : w->findChildren<QSlider *>())
-    if (s->property("themeID").toString() == "tBarSlider") { g_tbarW = s; break; }
-  return g_tbarW;
+static void uiSetTbar(int pos) {
+  obs_queue_task(OBS_TASK_UI, [](void *d) {
+    obs_frontend_set_tbar_position((int)(intptr_t)d);
+  }, (void *)(intptr_t)pos, false);
 }
-static void tbarSet(int pos) { if (auto *s = tbarWidget()) s->setValue(pos); else obs_frontend_set_tbar_position(pos); }
-static void tbarRelease() { if (auto *s = tbarWidget()) Q_EMIT s->sliderReleased(); else obs_frontend_release_tbar(); }
+static void uiReleaseTbar() {
+  obs_queue_task(OBS_TASK_UI, [](void *) {
+    obs_frontend_release_tbar();
+  }, nullptr, false);
+}
 static bool g_tbarCompleted = false;
-static int g_tbarLastRaw = -1;
-static void moveTbar(const Mapping &m, int value) {
-  if (g_tbarEndPending) return;  // esperando a que OBS termine la transición anterior
+static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
+  int val = g_tbarFlip ? (127 - rawMidi) : rawMidi;
 
   if (g_tbarCompleted) {
-    // Ignorar cualquier mensaje en el mismo extremo/dirección hasta que el fader empiece a volver
-    if ((g_tbarFlip && value >= 127) || (!g_tbarFlip && value <= 0)) { g_tbarLastRaw = value; return; }
+    if (val <= 3) return;  // absorbe rebotes mecánicos (127/126/125) en el tope físico
     g_tbarCompleted = false;
   }
-  g_tbarLastRaw = value;
 
-  int v = g_tbarFlip ? (127 - value) : value;  // 0..127 siempre creciente hacia 127
   if (!g_tbarActive) {
-    if (v == 0 || g_transitioning) return;  // en reposo / hay otra transición en curso
-    g_tbarActive = true; g_tbarTarget = previewSceneName();
-    if (!m.target.empty()) {  // la transición elegida se aplica al empezar a mover
+    if (val <= 2 || g_transitioning) return;
+    g_tbarActive = true;
+    if (!m.target.empty()) {
       obs_source_t *cur = obs_frontend_get_current_transition();
       bool same = cur && m.target == obs_source_get_name(cur);
       obs_source_release(cur);
-      if (!same) if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) { obs_frontend_set_current_transition(t); obs_source_release(t); }
+      if (!same) if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) {
+        obs_frontend_set_current_transition(t); obs_source_release(t);
+      }
     }
   }
 
-  int pos = v * 1024 / 127;
-  if (v >= 127) {
-    tbarSet(1024);
-    obs_frontend_release_tbar();
+  if (val >= 125) {
+    uiSetTbar(1024);
     g_tbarCompleted = true;
     g_tbarFlip = !g_tbarFlip;
-    g_tbarEndPending = true;
-    QTimer::singleShot(150, g_dock, []() { finishTbar(); });
-  } else if (v <= 0) {
-    tbarSet(0);
-    obs_frontend_release_tbar();
-    g_tbarActive = false;
-    endTransition();
   } else {
-    tbarSet(pos);
+    int mappedPos = (val <= 2) ? 0 : (val - 2) * 1024 / (125 - 2);
+    uiSetTbar(mappedPos);
   }
 }
 static float volToUnit(float mul) { return std::cbrt(mul); }  // curva de fader tipo OBS (cúbica)
@@ -412,7 +399,10 @@ static void onFrontendEvent(enum obs_frontend_event ev, void *) {
       ev == OBS_FRONTEND_EVENT_TRANSITION_LIST_CHANGED)
     QMetaObject::invokeMethod(g_dock, []() { rebuildTable(); requestRefresh(); }, Qt::QueuedConnection);
   else if (ev == OBS_FRONTEND_EVENT_TRANSITION_STOPPED)
-    QMetaObject::invokeMethod(g_dock, []() { restoreTransition(); endTransition(); requestRefresh(); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(g_dock, []() {
+      if (g_tbarActive) { uiReleaseTbar(); g_tbarActive = false; }
+      restoreTransition(); endTransition(); requestRefresh();
+    }, Qt::QueuedConnection);
   else if (ev == OBS_FRONTEND_EVENT_SCENE_CHANGED || ev == OBS_FRONTEND_EVENT_PREVIEW_SCENE_CHANGED ||
            ev == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED || ev == OBS_FRONTEND_EVENT_STUDIO_MODE_DISABLED)
     QMetaObject::invokeMethod(g_dock, []() { requestRefresh(); }, Qt::QueuedConnection);  // cambios hechos desde OBS
