@@ -339,17 +339,22 @@ static void moveTbar(const Mapping &m, int rawMidi) {
 
   if (v >= 127) {
     obs_frontend_release_tbar();
-    if (obs_source_t *cut = findTransitionById("cut_transition")) {
-      obs_frontend_set_current_transition(cut);
-      obs_source_release(cut);
-    }
-    obs_frontend_preview_program_trigger_transition();
-
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     g_tbarActive = false;
-    g_transitioning = true;
-    g_transTimer->start(400);
+    if (previewSceneName() != programSceneName()) {
+      if (obs_source_t *cut = findTransitionById("cut_transition")) {
+        obs_frontend_set_current_transition(cut);
+        obs_source_release(cut);
+      }
+      obs_frontend_preview_program_trigger_transition();
+      g_transitioning = true;
+      g_transTimer->start(400);
+    } else {
+      restoreTransition();
+      endTransition();
+      requestRefresh();
+    }
   } else if (v == 0) {
     obs_frontend_set_tbar_position(0);
     obs_frontend_release_tbar();
@@ -697,12 +702,11 @@ bool obs_module_load(void) {
   g_transTimer = new QTimer(g_dock);
   g_transTimer->setSingleShot(true);
   QObject::connect(g_transTimer, &QTimer::timeout, g_dock, []() {
-    if (g_tbarFinishing) {
-      if (!g_tbarNewProg.empty()) applyTbarSwap(g_tbarNewProg, g_tbarOldProg);
-      g_tbarOldProg.clear();
-      g_tbarNewProg.clear();
-      g_tbarFinishing = false;
-    }
+    g_tbarActive = false;
+    g_tbarFinishing = false;
+    g_transitioning = false;
+    g_tbarOldProg.clear();
+    g_tbarNewProg.clear();
     restoreTransition();
     endTransition();
     requestRefresh();
