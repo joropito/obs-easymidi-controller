@@ -360,7 +360,10 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     if (!tbarTrans) return;
 
     // Guarda la transición original de OBS y las escenas exactas antes de empezar
-    if (g_savedTransition.empty()) g_savedTransition = currentTransitionName();
+    if (g_savedTransition.empty()) {
+      std::string cur = currentTransitionName();
+      g_savedTransition = (cur == "Cut") ? obs_source_get_name(tbarTrans) : cur;
+    }
     g_tbarOldProg = programSceneName();
     g_tbarNewProg = previewSceneName();
 
