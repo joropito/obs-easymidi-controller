@@ -38,7 +38,7 @@
     },
     "name": "easymidi",
     "displayName": "EasyMIDI",
-    "version": "0.3.17",
+    "version": "0.3.18",
     "author": "joropito",
     "website": "https://github.com/joropito/obs-midi-controller",
     "email": ""
