@@ -202,12 +202,13 @@ static bool g_tbarDone = false;
 static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
   int v = g_tbarFlip ? (127 - rawMidi) : rawMidi;
+  if (g_transitioning) return;  // esperar a que termine el cut+swap anterior antes de aceptar otra pasada
   if (g_tbarDone) {
     if (v <= 2) return;  // histéresis para absorber rebotes físicos al invertir g_tbarFlip
     g_tbarDone = false;
   }
   if (!g_tbarActive) {
-    if (v == 0 || g_transitioning) return;
+    if (v == 0) return;
     g_tbarActive = true;
     if (!m.target.empty()) {
       obs_source_t *cur = obs_frontend_get_current_transition();
