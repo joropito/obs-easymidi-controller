@@ -7,9 +7,9 @@ MidiIO::~MidiIO() { close(); }
 std::vector<std::string> MidiIO::inputs() const {
   std::vector<std::string> v;
   try {
-    if (!in_) return v;
-    unsigned n = in_->getPortCount();
-    for (unsigned i = 0; i < n; ++i) v.push_back(in_->getPortName(i));
+    RtMidiIn *p = in_.get(); RtMidiIn tmp; if (!p) p = &tmp;
+    unsigned n = p->getPortCount();
+    for (unsigned i = 0; i < n; ++i) v.push_back(p->getPortName(i));
   } catch (...) {}
   return v;
 }
@@ -17,9 +17,9 @@ std::vector<std::string> MidiIO::inputs() const {
 std::vector<std::string> MidiIO::outputs() const {
   std::vector<std::string> v;
   try {
-    if (!out_) return v;
-    unsigned n = out_->getPortCount();
-    for (unsigned i = 0; i < n; ++i) v.push_back(out_->getPortName(i));
+    RtMidiOut *p = out_.get(); RtMidiOut tmp; if (!p) p = &tmp;
+    unsigned n = p->getPortCount();
+    for (unsigned i = 0; i < n; ++i) v.push_back(p->getPortName(i));
   } catch (...) {}
   return v;
 }
@@ -63,11 +63,17 @@ bool MidiIO::openOutput(int idx) {
 
 void MidiIO::close() {
   try {
-    if (in_ && in_->isPortOpen()) { in_->cancelCallback(); in_->closePort(); }
-  } catch (...) {}
+    if (in_) {
+      if (in_->isPortOpen()) { in_->cancelCallback(); in_->closePort(); }
+      in_.reset();
+    }
+  } catch (...) { in_.reset(); }
   try {
-    if (out_ && out_->isPortOpen()) out_->closePort();
-  } catch (...) {}
+    if (out_) {
+      if (out_->isPortOpen()) out_->closePort();
+      out_.reset();
+    }
+  } catch (...) { out_.reset(); }
 }
 
 void MidiIO::sendNote(int ch, int n, int v) {

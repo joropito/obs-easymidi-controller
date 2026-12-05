@@ -856,9 +856,15 @@ bool obs_module_load(void) {
     }
     if (!g_connectedPort.empty()) refreshFeedback();
     if (g_connectedPort.empty() && !g_wantPort.empty() && tick % 10 == 0) {
-      for (auto &n : g_midi->inputs()) {
+      auto ins = g_midi->inputs();
+      for (auto &n : ins) {
         if (n == g_wantPort) {
+          g_combo->blockSignals(true);
+          g_combo->clear();
+          g_combo->addItem(TQ("UI.none"));
+          for (auto &x : ins) g_combo->addItem(QString::fromStdString(x));
           g_combo->setCurrentText(QString::fromStdString(n));
+          g_combo->blockSignals(false);
           connectDevice(QString::fromStdString(n));
           break;
         }
