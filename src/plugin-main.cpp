@@ -198,38 +198,31 @@ static obs_source_t *findCutTransition() {
   obs_frontend_source_list_free(&l);
   return cut;
 }
-static bool g_tbarDone = false, g_tbarLocked = false;
+static bool g_tbarDone = false;
 static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
-  if (g_tbarLocked) {
-    // Trayecto anulado: esperar hasta que el fader llegue a un extremo físico (0 o 127)
-    if (rawMidi <= 2 || rawMidi >= 125) {
-      g_tbarLocked = false;
-      g_tbarFlip = (rawMidi >= 125);
-      g_tbarDone = false;
-    }
-    return;
-  }
-  if (g_transitioning) {
-    if (!g_tbarActive) g_tbarLocked = true;  // anular trayecto completo si se movió antes de terminar
-    return;
-  }
   int v = g_tbarFlip ? (127 - rawMidi) : rawMidi;
+  if (g_transitioning) return;
   if (g_tbarDone) {
     if (v <= 2) return;  // histéresis para absorber rebotes físicos al invertir g_tbarFlip
     g_tbarDone = false;
   }
   if (!g_tbarActive) {
     if (v == 0) return;
-    g_tbarActive = true;
     if (!m.target.empty()) {
       obs_source_t *cur = obs_frontend_get_current_transition();
       bool same = cur && m.target == obs_source_get_name(cur);
+      bool isCut = cur && std::string(obs_source_get_id(cur)) == "cut_transition";
       obs_source_release(cur);
-      if (!same) if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) {
-        obs_frontend_set_current_transition(t); obs_source_release(t);
+      if (!same) {
+        if (obs_source_t *t = obs_get_source_by_name(m.target.c_str())) {
+          obs_frontend_set_current_transition(t);
+          obs_source_release(t);
+        }
+        if (isCut) return;  // dar un tick a OBS para salir de cut_transition antes de tomar el T-bar
       }
     }
+    g_tbarActive = true;
   }
   if (v >= 127) {
     if (g_restoreTransition.empty()) {
