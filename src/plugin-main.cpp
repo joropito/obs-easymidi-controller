@@ -188,6 +188,16 @@ static void endTransition() {  // fin de transición: aplica lo último que se p
   }
   if (!g_qProgram.empty()) { std::string n = g_qProgram; g_qProgram.clear(); doProgram(n); }
 }
+static obs_source_t *findCutTransition() {
+  obs_source_t *cut = nullptr;
+  obs_frontend_source_list l = {};
+  obs_frontend_get_transitions(&l);
+  for (size_t i = 0; i < l.sources.num && !cut; ++i)
+    if (std::string(obs_source_get_id(l.sources.array[i])) == "cut_transition")
+      cut = obs_source_get_ref(l.sources.array[i]);
+  obs_frontend_source_list_free(&l);
+  return cut;
+}
 static bool g_tbarDone = false;
 static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
@@ -209,14 +219,23 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     }
   }
   if (v >= 127) {
-    logLine(QString("[MIDI] FIN raw=%1 v=%2 -> set(1024) + release").arg(rawMidi).arg(v));
-    obs_frontend_set_tbar_position(1024);
+    if (g_restoreTransition.empty()) {
+      obs_source_t *cur = obs_frontend_get_current_transition();
+      if (cur) { g_restoreTransition = obs_source_get_name(cur); obs_source_release(cur); }
+    }
+    obs_source_t *cut = findCutTransition();
     obs_frontend_release_tbar();
+    if (cut) {
+      obs_frontend_set_current_transition(cut);
+      obs_source_release(cut);
+    }
+    obs_frontend_preview_program_trigger_transition();
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     g_tbarActive = false;
-    endTransition();
-    requestRefresh();
+    g_transitioning = true;
+    g_transTimer->start(400);
+    logLine(QString("[MIDI] FIN raw=%1 v=%2 -> cut+swap").arg(rawMidi).arg(v));
   } else if (v == 0) {
     obs_frontend_set_tbar_position(0);
     obs_frontend_release_tbar();
