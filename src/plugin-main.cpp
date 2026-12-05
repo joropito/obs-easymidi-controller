@@ -1,6 +1,7 @@
 // EasyMIDI: dock con tabla de mapeos editable, "Aprender", monitor y feedback automático (LEDs/anillos).
 #include <obs-frontend-api.h>
 #include <obs-module.h>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
@@ -10,6 +11,7 @@
 #include <QJsonObject>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QLabel>
 #include <QListWidget>
 #include <QMetaObject>
@@ -43,11 +45,12 @@ static QListWidget *g_log = nullptr;
 static QLabel *g_status = nullptr;
 static QTableWidget *g_table = nullptr;
 static QPushButton *g_learnBtn = nullptr;
-static QComboBox *g_combo = nullptr;
+static QCheckBox *g_chkAll = nullptr;
+static QComboBox *g_combo = nullptr, *g_profCombo = nullptr;
 static std::vector<Mapping> g_maps;
 static std::map<std::pair<int, int>, int> g_sent;  // (tipo,número) -> último valor enviado
 static bool g_learn = false;
-static std::string g_mapPath, g_settingsPath, g_wantPort, g_connectedPort;
+static std::string g_mapPath, g_profDir, g_curProfile = "Default", g_settingsPath, g_wantPort, g_connectedPort;
 
 struct ActionDef { const char *id, *label; bool needsTarget; };
 static const ActionDef ACTIONS[] = {
@@ -92,6 +95,39 @@ static std::vector<Mapping> qtLoadMappings(const std::string &path) {
   return v;
 }
 
+static void loadSettings() {
+  QFile f(QString::fromUtf8(g_settingsPath.c_str()));
+  if (!f.open(QIODevice::ReadOnly)) return;
+  QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+  if (!doc.isObject()) return;
+  g_wantPort = doc.object().value("last_device").toString().toStdString();
+  QString lp = doc.object().value("last_profile").toString("Default");
+  if (!lp.isEmpty()) g_curProfile = lp.toStdString();
+}
+static void saveSettings() {
+  if (g_settingsPath.empty()) return;
+  QDir().mkpath(QFileInfo(QString::fromUtf8(g_settingsPath.c_str())).absolutePath());
+  QJsonObject o;
+  o["last_device"] = QString::fromStdString(g_wantPort);
+  o["last_profile"] = QString::fromStdString(g_curProfile);
+  QFile f(QString::fromUtf8(g_settingsPath.c_str()));
+  if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    f.write(QJsonDocument(o).toJson(QJsonDocument::Indented));
+}
+static std::string profilePath(const std::string &name) {
+  return g_profDir + "/" + name + ".json";
+}
+static void rebuildTable();
+static void refreshFeedback();
+static void switchProfile(const std::string &name) {
+  g_curProfile = name.empty() ? "Default" : name;
+  g_mapPath = profilePath(g_curProfile);
+  g_maps = qtLoadMappings(g_mapPath);
+  g_sent.clear();
+  saveSettings();
+  rebuildTable();
+  refreshFeedback();
+}
 static void saveMaps() {
   if (g_mapPath.empty()) return;
   QDir().mkpath(QFileInfo(QString::fromUtf8(g_mapPath.c_str())).absolutePath());
@@ -502,22 +538,30 @@ static void fillTargets(QComboBox *cb, const std::string &action, const std::str
 
 static void rebuildTable() {
   g_table->setRowCount(0);
+  if (g_chkAll) { g_chkAll->blockSignals(true); g_chkAll->setChecked(false); g_chkAll->blockSignals(false); }
   for (size_t r = 0; r < g_maps.size(); ++r) {
     g_table->insertRow((int)r);
-    g_table->setItem((int)r, 0, new QTableWidgetItem(controlLabel(g_maps[r])));
+    auto *chkWrap = new QWidget();
+    auto *chkLay = new QHBoxLayout(chkWrap);
+    chkLay->setContentsMargins(0, 0, 0, 0);
+    chkLay->setAlignment(Qt::AlignCenter);
+    auto *chk = new QCheckBox();
+    chkLay->addWidget(chk);
+    g_table->setCellWidget((int)r, 0, chkWrap);
+    g_table->setItem((int)r, 1, new QTableWidgetItem(controlLabel(g_maps[r])));
     auto *act = new QComboBox();
     for (auto &a : ACTIONS) act->addItem(TQ(a.label), a.id);
     act->setCurrentIndex(act->findData(QString::fromStdString(g_maps[r].action)));
     auto *tgt = new QComboBox();
     fillTargets(tgt, g_maps[r].action, g_maps[r].target);
-    g_table->setCellWidget((int)r, 1, act);
+    g_table->setCellWidget((int)r, 2, act);
     auto *dst = new QComboBox();
     dst->addItem(TQ("Dest.program"), "program");
     dst->addItem(TQ("Dest.preview"), "preview");
     dst->setCurrentIndex(dst->findData(QString::fromStdString(g_maps[r].dest)));
     dst->setEnabled(g_maps[r].action == "scene");
-    g_table->setCellWidget((int)r, 2, tgt);
-    g_table->setCellWidget((int)r, 3, dst);
+    g_table->setCellWidget((int)r, 3, tgt);
+    g_table->setCellWidget((int)r, 4, dst);
     QObject::connect(dst, &QComboBox::activated, g_table, [r, dst](int) {
       g_maps[r].dest = dst->currentData().toString().toStdString();
       saveMaps(); g_sent.clear(); refreshFeedback();
@@ -589,7 +633,7 @@ static void connectDevice(const QString &port) {
   if (oi >= 0) g_midi->openOutput(oi);
   g_status->setText(g_dev ? TQ("Status.connected").arg(g_dev->name.c_str()) : TQ("Status.generic"));
   g_connectedPort = port.toStdString();
-  saveLastDevice(g_settingsPath, g_connectedPort);
+  saveSettings();
   rebuildTable();
   clearAllLeds();
   refreshFeedback();
@@ -621,13 +665,21 @@ bool obs_module_load(void) {
   blog(LOG_INFO, "[EasyMIDI] %zu perfiles de dispositivo cargados desde %s", g_profiles.size(), dir.c_str());
 
   if (char *p = obs_module_config_path("mappings.json")) {
-    g_mapPath = p;
+    std::string legacyPath = p;
     bfree(p);
-    QDir().mkpath(QFileInfo(QString::fromStdString(g_mapPath)).absolutePath());
-    g_maps = qtLoadMappings(g_mapPath);
-    g_settingsPath = QFileInfo(QString::fromStdString(g_mapPath)).absolutePath().toStdString() + "/settings.json";
-    g_wantPort = loadLastDevice(g_settingsPath);
-    blog(LOG_INFO, "[EasyMIDI] %zu mapeos cargados de %s; último dispositivo: '%s'", g_maps.size(), g_mapPath.c_str(), g_wantPort.c_str());
+    std::string cfgDir = QFileInfo(QString::fromStdString(legacyPath)).absolutePath().toStdString();
+    g_profDir = cfgDir + "/profiles";
+    QDir().mkpath(QString::fromUtf8(g_profDir.c_str()));
+    g_settingsPath = cfgDir + "/settings.json";
+    loadSettings();
+    if (QFile::exists(QString::fromUtf8(legacyPath.c_str())) &&
+        !QFile::exists(QString::fromUtf8(profilePath("Default").c_str()))) {
+      QFile::copy(QString::fromUtf8(legacyPath.c_str()), QString::fromUtf8(profilePath("Default").c_str()));
+    }
+    g_mapPath = profilePath(g_curProfile);
+    if (QFile::exists(QString::fromUtf8(g_mapPath.c_str()))) g_maps = qtLoadMappings(g_mapPath);
+    blog(LOG_INFO, "[EasyMIDI] Perfil '%s': %zu mapeos; último dispositivo: '%s'",
+         g_curProfile.c_str(), g_maps.size(), g_wantPort.c_str());
   }
 
   g_midi = new MidiIO();
@@ -638,19 +690,75 @@ bool obs_module_load(void) {
   g_status = new QLabel(TQ("Status.choose"));
   g_learnBtn = new QPushButton(TQ("UI.learn"));
   auto *del = new QPushButton(TQ("UI.delete"));
-  g_table = new QTableWidget(0, 4);
-  g_table->setHorizontalHeaderLabels({TQ("UI.col.when"), TQ("UI.col.do"), TQ("UI.col.on"), TQ("UI.col.dest")});
+  g_table = new QTableWidget(0, 5);
+  g_table->setHorizontalHeaderLabels({"", TQ("UI.col.when"), TQ("UI.col.do"), TQ("UI.col.on"), TQ("UI.col.dest")});
+  g_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
+  g_table->setColumnWidth(0, 28);
   g_table->horizontalHeader()->setStretchLastSection(true);
   g_table->setSelectionBehavior(QAbstractItemView::SelectRows);
   g_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  g_chkAll = new QCheckBox(g_table->horizontalHeader());
+  g_chkAll->move(6, 4);
+  QObject::connect(g_chkAll, &QCheckBox::toggled, g_table, [](bool on) {
+    for (int r = 0; r < g_table->rowCount(); ++r)
+      if (auto *w = g_table->cellWidget(r, 0))
+        if (auto *c = w->findChild<QCheckBox *>()) c->setChecked(on);
+  });
   g_log = new QListWidget();
   auto *row = new QHBoxLayout();
   row->addWidget(g_learnBtn);
   row->addWidget(del);
+  g_profCombo = new QComboBox();
+  auto *profNew = new QPushButton(TQ("UI.profile.new"));
+  auto *profDel = new QPushButton(TQ("UI.profile.del"));
+  auto *profRow = new QHBoxLayout();
+  profRow->addWidget(new QLabel(TQ("UI.profile")));
+  profRow->addWidget(g_profCombo, 1);
+  profRow->addWidget(profNew);
+  profRow->addWidget(profDel);
+
+  auto fillProfiles = []() {
+    g_profCombo->blockSignals(true);
+    g_profCombo->clear();
+    QDir d(QString::fromUtf8(g_profDir.c_str()));
+    QStringList files = d.entryList({"*.json"}, QDir::Files, QDir::Name);
+    if (!files.contains("Default.json")) g_profCombo->addItem("Default");
+    for (const QString &f : files) g_profCombo->addItem(QFileInfo(f).baseName());
+    int idx = g_profCombo->findText(QString::fromStdString(g_curProfile));
+    if (idx >= 0) g_profCombo->setCurrentIndex(idx);
+    g_profCombo->blockSignals(false);
+  };
+  fillProfiles();
+
+  QObject::connect(g_profCombo, &QComboBox::activated, g_dock, [](int) {
+    switchProfile(g_profCombo->currentText().toStdString());
+  });
+  QObject::connect(profNew, &QPushButton::clicked, g_dock, [fillProfiles]() {
+    bool ok = false;
+    QString name = QInputDialog::getText(g_dock, TQ("UI.profile"), TQ("UI.profile.prompt"),
+                                         QLineEdit::Normal, "", &ok).trimmed();
+    if (!ok || name.isEmpty()) return;
+    g_curProfile = name.toStdString();
+    g_mapPath = profilePath(g_curProfile);
+    g_maps.clear();
+    saveMaps();
+    saveSettings();
+    fillProfiles();
+    rebuildTable();
+    refreshFeedback();
+  });
+  QObject::connect(profDel, &QPushButton::clicked, g_dock, [fillProfiles]() {
+    if (g_curProfile == "Default") return;
+    QFile::remove(QString::fromUtf8(profilePath(g_curProfile).c_str()));
+    switchProfile("Default");
+    fillProfiles();
+  });
+
   lay->addWidget(new QLabel(TQ("UI.midi")));
   lay->addWidget(g_combo);
   lay->addWidget(refresh);
   lay->addWidget(g_status);
+  lay->addLayout(profRow);
   lay->addLayout(row);
   lay->addWidget(g_table, 2);
   lay->addWidget(new QLabel(TQ("UI.monitor")));
@@ -678,7 +786,7 @@ bool obs_module_load(void) {
       g_dev = nullptr;
       g_connectedPort.clear();
       g_wantPort.clear();
-      saveLastDevice(g_settingsPath, "");
+      saveSettings();
       g_status->setText(TQ("Status.disconnected"));
       return;
     }
@@ -692,9 +800,18 @@ bool obs_module_load(void) {
     g_status->setText(g_learn ? TQ("Status.waiting") : TQ("Status.cancelled"));
   });
   QObject::connect(del, &QPushButton::clicked, g_dock, []() {
-    int r = g_table->currentRow();
-    if (r < 0 || r >= (int)g_maps.size()) return;
-    g_maps.erase(g_maps.begin() + r);
+    bool removed = false;
+    for (int r = g_table->rowCount() - 1; r >= 0; --r) {
+      if (auto *w = g_table->cellWidget(r, 0)) {
+        if (auto *c = w->findChild<QCheckBox *>()) {
+          if (c->isChecked() && r < (int)g_maps.size()) {
+            g_maps.erase(g_maps.begin() + r);
+            removed = true;
+          }
+        }
+      }
+    }
+    if (!removed) return;
     saveMaps();
     rebuildTable();
   });
