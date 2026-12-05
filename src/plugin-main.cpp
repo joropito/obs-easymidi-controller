@@ -209,9 +209,9 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     }
   }
   if (v >= 127) {
-    logLine(QString("[MIDI] FIN raw=%1 v=%2 -> trigger_transition").arg(rawMidi).arg(v));
-    obs_frontend_set_tbar_position(1023);
-    obs_frontend_preview_program_trigger_transition();
+    logLine(QString("[MIDI] FIN raw=%1 v=%2 -> set(1024) + release").arg(rawMidi).arg(v));
+    obs_frontend_set_tbar_position(1024);
+    obs_frontend_release_tbar();
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     g_tbarActive = false;
@@ -223,7 +223,7 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     g_tbarActive = false;
     endTransition();
   } else {
-    int pos = (v * 1023) / 126;
+    int pos = (v * 1023) / 127;
     obs_frontend_set_tbar_position(pos);
   }
 }
