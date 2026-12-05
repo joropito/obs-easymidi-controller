@@ -13,7 +13,9 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMetaObject>
+#include <QPointer>
 #include <QPushButton>
+#include <QSlider>
 #include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -291,6 +293,17 @@ static void applyTbarSwap(const std::string &newProg, const std::string &oldProg
   }
 }
 
+static QPointer<QSlider> g_tbarW;
+static QSlider *tbarWidget() {
+  if (g_tbarW) return g_tbarW;
+  auto *w = static_cast<QWidget *>(obs_frontend_get_main_window());
+  if (!w) return nullptr;
+  for (auto *s : w->findChildren<QSlider *>())
+    if (s->property("themeID").toString() == "tBarSlider") { g_tbarW = s; break; }
+  return g_tbarW;
+}
+static void tbarSet(int pos) { if (auto *s = tbarWidget()) s->setValue(pos); else obs_frontend_set_tbar_position(pos); }
+static void tbarRelease() { if (auto *s = tbarWidget()) Q_EMIT s->sliderReleased(); else obs_frontend_release_tbar(); }
 static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
   if (!g_tbarSynced) {
@@ -322,27 +335,23 @@ static void moveTbar(const Mapping &m, int rawMidi) {
   }
 
   if (v >= 127) {
-    obs_frontend_release_tbar();
-    if (obs_source_t *cut = findTransitionById("cut_transition")) {
-      obs_frontend_set_current_transition(cut);
-      obs_source_release(cut);
-    }
-    obs_frontend_preview_program_trigger_transition();
-
+    tbarSet(1023);
+    tbarRelease();
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     g_tbarActive = false;
-    g_transitioning = true;
-    g_transTimer->start(400);
+    restoreTransition();
+    endTransition();
+    requestRefresh();
   } else if (v == 0) {
-    obs_frontend_set_tbar_position(0);
-    obs_frontend_release_tbar();
+    tbarSet(0);
+    tbarRelease();
     g_tbarActive = false;
     restoreTransition();
     endTransition();
   } else {
     int pos = (v * 1023) / 127;
-    obs_frontend_set_tbar_position(pos);
+    tbarSet(pos);
   }
 }
 
