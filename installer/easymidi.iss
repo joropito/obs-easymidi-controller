@@ -2,7 +2,7 @@
 #define AppVersion GetEnv("EASYMIDI_VERSION")
 [Setup]
 AppId={{6B1E7A52-4C0D-4D6F-9B5E-0A1B2C3D4E5F}
-AppName=EasyMIDI para OBS Studio
+AppName=EasyMIDI
 AppVersion={#AppVersion}
 AppPublisher=joropito
 DefaultDirName={commonappdata}\obs-studio\plugins\easymidi
