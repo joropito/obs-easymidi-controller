@@ -322,32 +322,24 @@ static void moveTbar(const Mapping &m, int rawMidi) {
   }
 
   if (v >= 127) {
-    std::string curPrev = previewSceneName();
-    if (!curPrev.empty() && curPrev != g_tbarOldProg) g_tbarNewProg = curPrev;
-
-    obs_frontend_set_tbar_position(1023);
+    obs_frontend_release_tbar();
     if (obs_source_t *cut = findTransitionById("cut_transition")) {
       obs_frontend_set_current_transition(cut);
       obs_source_release(cut);
     }
-    obs_frontend_release_tbar();
-    applyTbarSwap(g_tbarNewProg, g_tbarOldProg);
+    obs_frontend_preview_program_trigger_transition();
 
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     g_tbarActive = false;
-    g_tbarFinishing = true;
     g_transitioning = true;
-    g_transTimer->start(60);
+    g_transTimer->start(400);
   } else if (v == 0) {
     obs_frontend_set_tbar_position(0);
     obs_frontend_release_tbar();
-    g_tbarOldProg.clear();
-    g_tbarNewProg.clear();
     g_tbarActive = false;
-    g_tbarFinishing = true;
-    g_transitioning = true;
-    g_transTimer->start(60);
+    restoreTransition();
+    endTransition();
   } else {
     int pos = (v * 1023) / 127;
     obs_frontend_set_tbar_position(pos);
