@@ -209,8 +209,8 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     }
   }
   if (v >= 127) {
-    obs_frontend_set_tbar_position(1023);
-    obs_frontend_release_tbar();
+    logLine(QString("[MIDI] FIN raw=%1 v=%2 -> set_tbar(1024) sin release").arg(rawMidi).arg(v));
+    obs_frontend_set_tbar_position(1024);
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     g_tbarActive = false;
@@ -413,9 +413,24 @@ static void onFrontendEvent(enum obs_frontend_event ev, void *) {
     QMetaObject::invokeMethod(g_dock, []() { rebuildTable(); requestRefresh(); }, Qt::QueuedConnection);
   else if (ev == OBS_FRONTEND_EVENT_TRANSITION_STOPPED)
     QMetaObject::invokeMethod(g_dock, []() {
+      obs_source_t *cur = obs_frontend_get_current_scene();
+      std::string prog = cur ? obs_source_get_name(cur) : "";
+      obs_source_release(cur);
+      logLine(QString("[OBS] TRANSITION_STOPPED tbar=%1 prog=%2 prev=%3")
+              .arg(obs_frontend_get_tbar_position())
+              .arg(QString::fromStdString(prog), QString::fromStdString(previewSceneName())));
       if (!g_tbarActive) { restoreTransition(); endTransition(); requestRefresh(); }
     }, Qt::QueuedConnection);
-  else if (ev == OBS_FRONTEND_EVENT_SCENE_CHANGED || ev == OBS_FRONTEND_EVENT_PREVIEW_SCENE_CHANGED ||
+  else if (ev == OBS_FRONTEND_EVENT_SCENE_CHANGED)
+    QMetaObject::invokeMethod(g_dock, []() {
+      obs_source_t *cur = obs_frontend_get_current_scene();
+      std::string prog = cur ? obs_source_get_name(cur) : "";
+      obs_source_release(cur);
+      logLine(QString("[OBS] SCENE_CHANGED prog=%1 prev=%2")
+              .arg(QString::fromStdString(prog), QString::fromStdString(previewSceneName())));
+      requestRefresh();
+    }, Qt::QueuedConnection);
+  else if (ev == OBS_FRONTEND_EVENT_PREVIEW_SCENE_CHANGED ||
            ev == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED || ev == OBS_FRONTEND_EVENT_STUDIO_MODE_DISABLED)
     QMetaObject::invokeMethod(g_dock, []() { requestRefresh(); }, Qt::QueuedConnection);  // cambios hechos desde OBS
 }
