@@ -848,7 +848,7 @@ bool obs_module_load(void) {
       bool alive = false;
       for (auto &n : g_midi->inputs()) if (n == g_connectedPort) { alive = true; break; }
       if (!alive) {
-        g_midi->close();
+        g_midi->close(true);
         g_connectedPort.clear();
         if (g_status) g_status->setText(TQ("Status.disconnected"));
         return;

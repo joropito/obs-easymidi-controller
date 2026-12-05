@@ -20,7 +20,7 @@ public:
   std::vector<std::string> inputs() const, outputs() const;
   bool openInput(int idx, std::function<void(const MidiEvent &)> cb);
   bool openOutput(int idx);
-  void close();
+  void close(bool deviceLost = false);
   void sendNote(int channel, int note, int velocity);
   void sendCC(int channel, int cc, int value);
 private:

@@ -61,19 +61,28 @@ bool MidiIO::openOutput(int idx) {
   } catch (...) { return false; }
 }
 
-void MidiIO::close() {
+void MidiIO::close(bool deviceLost) {
   try {
     if (in_) {
-      if (in_->isPortOpen()) { in_->cancelCallback(); in_->closePort(); }
-      in_.reset();
+      if (deviceLost) {
+        in_->cancelCallback();
+        in_.release();  // evita midiInClose sobre handle USB ya invalidado por Windows
+      } else {
+        if (in_->isPortOpen()) { in_->cancelCallback(); in_->closePort(); }
+        in_.reset();
+      }
     }
-  } catch (...) { in_.reset(); }
+  } catch (...) { in_.release(); }
   try {
     if (out_) {
-      if (out_->isPortOpen()) out_->closePort();
-      out_.reset();
+      if (deviceLost) {
+        out_.release();
+      } else {
+        if (out_->isPortOpen()) out_->closePort();
+        out_.reset();
+      }
     }
-  } catch (...) { out_.reset(); }
+  } catch (...) { out_.release(); }
 }
 
 void MidiIO::sendNote(int ch, int n, int v) {
