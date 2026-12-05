@@ -198,11 +198,23 @@ static obs_source_t *findCutTransition() {
   obs_frontend_source_list_free(&l);
   return cut;
 }
-static bool g_tbarDone = false;
+static bool g_tbarDone = false, g_tbarLocked = false;
 static void moveTbar(const Mapping &m, int rawMidi) {
   if (!studio()) obs_frontend_set_preview_program_mode(true);
+  if (g_tbarLocked) {
+    // Trayecto anulado: esperar hasta que el fader llegue a un extremo físico (0 o 127)
+    if (rawMidi <= 2 || rawMidi >= 125) {
+      g_tbarLocked = false;
+      g_tbarFlip = (rawMidi >= 125);
+      g_tbarDone = false;
+    }
+    return;
+  }
+  if (g_transitioning) {
+    if (!g_tbarActive) g_tbarLocked = true;  // anular trayecto completo si se movió antes de terminar
+    return;
+  }
   int v = g_tbarFlip ? (127 - rawMidi) : rawMidi;
-  if (g_transitioning) return;  // esperar a que termine el cut+swap anterior antes de aceptar otra pasada
   if (g_tbarDone) {
     if (v <= 2) return;  // histéresis para absorber rebotes físicos al invertir g_tbarFlip
     g_tbarDone = false;
