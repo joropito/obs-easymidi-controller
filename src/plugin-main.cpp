@@ -841,9 +841,21 @@ bool obs_module_load(void) {
 
   auto *timer = new QTimer(g_dock);
   QObject::connect(timer, &QTimer::timeout, g_dock, []() {
-    refreshFeedback();
-    static int tick = 0;  // reconecta al último dispositivo cada ~3 s si se desconectó
-    if (g_connectedPort.empty() && !g_wantPort.empty() && ++tick % 10 == 0) {
+    static int tick = 0;
+    ++tick;
+    if (!g_connectedPort.empty() && tick % 5 == 0) {
+      // Verificar cada ~1.5 s si el dispositivo USB sigue presente
+      bool alive = false;
+      for (auto &n : g_midi->inputs()) if (n == g_connectedPort) { alive = true; break; }
+      if (!alive) {
+        g_midi->close();
+        g_connectedPort.clear();
+        if (g_status) g_status->setText(TQ("Status.disconnected"));
+        return;
+      }
+    }
+    if (!g_connectedPort.empty()) refreshFeedback();
+    if (g_connectedPort.empty() && !g_wantPort.empty() && tick % 10 == 0) {
       for (auto &n : g_midi->inputs()) {
         if (n == g_wantPort) {
           g_combo->setCurrentText(QString::fromStdString(n));
