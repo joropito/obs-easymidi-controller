@@ -285,8 +285,18 @@ static void sendOnce(int type, int number, int value, bool note) {
     if (it != g_sent.end() && it->second == value) return;
     g_sent[key] = value;
   }  // LEDs: siempre se re-envían, así el controlador converge con OBS aunque se pierda un mensaje
-  if (note) g_midi->sendNote(g_dev->default_channel, number, value);
-  else g_midi->sendCC(g_dev->default_channel, number, value);
+  try {
+    if (note) g_midi->sendNote(g_dev->default_channel, number, value);
+    else g_midi->sendCC(g_dev->default_channel, number, value);
+  } catch (const std::exception &ex) {
+    blog(LOG_WARNING, "[EasyMIDI] Error enviando MIDI: %s", ex.what());
+    g_midi->close(); g_connectedPort.clear();
+    if (g_status) g_status->setText(TQ("Status.disconnected"));
+  } catch (...) {
+    blog(LOG_WARNING, "[EasyMIDI] Error desconocido enviando MIDI");
+    g_midi->close(); g_connectedPort.clear();
+    if (g_status) g_status->setText(TQ("Status.disconnected"));
+  }
 }
 static void refreshFeedback() {
   if (!g_dev || !g_midi) return;
@@ -317,7 +327,17 @@ static void refreshFeedback() {
 static void clearAllLeds() {  // al conectar: apaga todo y vuelve a calcular
   g_sent.clear();
   if (!g_dev) return;
-  for (auto &c : g_dev->controls) if (c.led) g_midi->sendNote(g_dev->default_channel, c.led->number, 0);
+  try {
+    for (auto &c : g_dev->controls) if (c.led) g_midi->sendNote(g_dev->default_channel, c.led->number, 0);
+  } catch (const std::exception &ex) {
+    blog(LOG_WARNING, "[EasyMIDI] Error enviando MIDI: %s", ex.what());
+    g_midi->close(); g_connectedPort.clear();
+    if (g_status) g_status->setText(TQ("Status.disconnected"));
+  } catch (...) {
+    blog(LOG_WARNING, "[EasyMIDI] Error desconocido enviando MIDI");
+    g_midi->close(); g_connectedPort.clear();
+    if (g_status) g_status->setText(TQ("Status.disconnected"));
+  }
 }
 
 // ---- Tabla de mapeos

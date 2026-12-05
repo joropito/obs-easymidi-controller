@@ -29,11 +29,11 @@ void MidiIO::close() {
   try { if (in_ && in_->isPortOpen()) { in_->cancelCallback(); in_->closePort(); }
         if (out_ && out_->isPortOpen()) out_->closePort(); } catch (RtMidiError &) {} }
 void MidiIO::sendNote(int ch, int n, int v) {
-  if (!out_->isPortOpen()) return;
+  if (!out_ || !out_->isPortOpen()) return;
   std::vector<unsigned char> m{(unsigned char)(0x90 | ((ch - 1) & 0x0F)), (unsigned char)n, (unsigned char)v};
-  out_->sendMessage(&m); }
+  try { out_->sendMessage(&m); } catch (RtMidiError &) {} }
 void MidiIO::sendCC(int ch, int c, int v) {
-  if (!out_->isPortOpen()) return;
+  if (!out_ || !out_->isPortOpen()) return;
   std::vector<unsigned char> m{(unsigned char)(0xB0 | ((ch - 1) & 0x0F)), (unsigned char)c, (unsigned char)v};
-  out_->sendMessage(&m); }
+  try { out_->sendMessage(&m); } catch (RtMidiError &) {} }
 }
