@@ -24,4 +24,4 @@ Please report bugs or feature requests via [GitHub Issues](../../issues), includ
 
 ## License & AI Disclosure
 - Licensed under **GPL-2.0-or-later** (see [LICENSE](LICENSE)).
-- **AI Disclosure:** Portions of the C++ source code, CMake build configuration, and documentation were written with AI coding assistance and reviewed/tested by the author.
+- **AI Disclosure:** AI coding assistants were used to help scaffold and iterate on parts of the C++ source code, CMake build configuration, and documentation. All code was reviewed, architecture-verified, and put through iterative manual QA testing by the author on Windows with OBS Studio and a physical Behringer X-Touch Mini (covering T-bar transitions, Preview/Program synchronization, USB hot-plug/disconnect stability, configuration persistence, and multi-profile switching), with bugs diagnosed and fixed across multiple test cycles before release.
