@@ -328,30 +328,37 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     g_tbarOldProg = programSceneName();
     g_tbarNewProg = previewSceneName();
 
-    if (currentTransitionName() != obs_source_get_name(tbarTrans))
+    bool isCut = currentTransitionName() == "Cut";
+    if (currentTransitionName() != obs_source_get_name(tbarTrans)) {
       obs_frontend_set_current_transition(tbarTrans);
+      if (isCut) { obs_source_release(tbarTrans); return; }
+    }
     obs_source_release(tbarTrans);
     g_tbarActive = true;
   }
 
   if (v >= 127) {
-    tbarSet(1023);
-    tbarRelease();
+    obs_frontend_release_tbar();
+    if (obs_source_t *cut = findTransitionById("cut_transition")) {
+      obs_frontend_set_current_transition(cut);
+      obs_source_release(cut);
+    }
+    obs_frontend_preview_program_trigger_transition();
+
     g_tbarDone = true;
     g_tbarFlip = !g_tbarFlip;
     g_tbarActive = false;
-    restoreTransition();
-    endTransition();
-    requestRefresh();
+    g_transitioning = true;
+    g_transTimer->start(400);
   } else if (v == 0) {
-    tbarSet(0);
-    tbarRelease();
+    obs_frontend_set_tbar_position(0);
+    obs_frontend_release_tbar();
     g_tbarActive = false;
     restoreTransition();
     endTransition();
   } else {
     int pos = (v * 1023) / 127;
-    tbarSet(pos);
+    obs_frontend_set_tbar_position(pos);
   }
 }
 
