@@ -1,0 +1,73 @@
+cmake_minimum_required(VERSION 3.28)
+
+# Windows/macOS usan el framework de obs-plugintemplate (descarga libobs, Qt6 y deps de OBS).
+# Linux usa los paquetes del sistema (libobs-dev, qt6-base-dev, librtmidi-dev).
+if(WIN32 OR APPLE)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
+  project(${_name} VERSION ${_version} LANGUAGES C CXX)
+  include(compilerconfig)
+  include(defaults)
+  include(helpers)
+else()
+  project(easymidi VERSION 0.2.0 LANGUAGES CXX)
+endif()
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+
+include(FetchContent)
+find_package(nlohmann_json QUIET)
+if(NOT nlohmann_json_FOUND)
+  FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz)
+  FetchContent_MakeAvailable(json)
+endif()
+
+# RtMidi: en Linux del sistema; en Windows/macOS se compila desde fuente (WinMM / CoreMIDI)
+if(WIN32 OR APPLE)
+  set(RTMIDI_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+  set(RTMIDI_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(rtmidi GIT_REPOSITORY https://github.com/thestk/rtmidi.git GIT_TAG 6.0.0)
+  FetchContent_MakeAvailable(rtmidi)
+  set(RTMIDI_TARGET rtmidi)
+  get_target_property(_inc rtmidi SOURCE_DIR)
+  set(RTMIDI_INC ${rtmidi_SOURCE_DIR})
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(RTMIDI REQUIRED IMPORTED_TARGET rtmidi)
+  set(RTMIDI_TARGET PkgConfig::RTMIDI)
+endif()
+
+# Núcleo sin dependencias de OBS (testeable solo)
+add_library(easymidi_core STATIC src/device_profile.cpp src/midi_io.cpp src/mapping.cpp)
+target_include_directories(easymidi_core PUBLIC src ${RTMIDI_INC})
+target_link_libraries(easymidi_core PUBLIC nlohmann_json::nlohmann_json ${RTMIDI_TARGET})
+
+if(NOT (WIN32 OR APPLE))
+  enable_testing()
+  add_executable(profile_test tests/profile_test.cpp)
+  target_link_libraries(profile_test easymidi_core)
+  add_test(NAME profile_test COMMAND profile_test ${CMAKE_SOURCE_DIR}/data/devices)
+endif()
+
+# Plugin OBS
+find_package(libobs QUIET)
+find_package(obs-frontend-api QUIET)
+find_package(Qt6 COMPONENTS Core Widgets QUIET)
+if(libobs_FOUND AND obs-frontend-api_FOUND AND Qt6_FOUND)
+  add_library(easymidi MODULE src/plugin-main.cpp)
+  target_link_libraries(easymidi PRIVATE easymidi_core OBS::libobs OBS::obs-frontend-api Qt6::Core Qt6::Widgets)
+  set_target_properties(easymidi PROPERTIES AUTOMOC ON)
+  if(WIN32 OR APPLE)
+    set_target_properties_plugin(easymidi PROPERTIES OUTPUT_NAME ${_name})
+  else()
+    set_target_properties(easymidi PROPERTIES PREFIX "")
+    set(DEV "$ENV{HOME}/.config/obs-studio/plugins/easymidi")
+    add_custom_target(install-dev
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${DEV}/bin/64bit ${DEV}/data
+      COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:easymidi> ${DEV}/bin/64bit/
+      COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/data/devices ${DEV}/data/devices
+      DEPENDS easymidi)
+  endif()
+else()
+  message(WARNING "libobs/obs-frontend-api/Qt6 no encontrados: solo se compila el núcleo")
+endif()
