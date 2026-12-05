@@ -4,7 +4,7 @@
  "match": [
   "X-TOUCH MINI"
  ],
- "setup_hint": "Usar modo Standard (no MC).",
+ "setup_hint": "Use Standard mode (not MC).",
  "default_channel": 11,
  "layers": [
   "A",

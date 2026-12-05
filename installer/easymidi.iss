@@ -1,4 +1,4 @@
-; Instalador de EasyMIDI para OBS Studio (Windows x64). Instala en %ProgramData%\obs-studio\plugins
+; EasyMIDI installer for OBS Studio (Windows x64). Installs to %ProgramData%\obs-studio\plugins
 #define AppVersion GetEnv("EASYMIDI_VERSION")
 [Setup]
 AppId={{6B1E7A52-4C0D-4D6F-9B5E-0A1B2C3D4E5F}
@@ -19,4 +19,4 @@ SolidCompression=yes
 [Files]
 Source: "..\release\easymidi\easymidi\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Messages]
-FinishedLabel=EasyMIDI se instaló. Cierra y vuelve a abrir OBS Studio y busca el dock en Docks > EasyMIDI.
+FinishedLabel=EasyMIDI has been installed. Restart OBS Studio and open Docks > EasyMIDI.

@@ -1,4 +1,4 @@
-// EasyMIDI: dock con tabla de mapeos editable, "Aprender", monitor y feedback automático (LEDs/anillos).
+// EasyMIDI: OBS Studio dock with editable mapping table, MIDI Learn, live monitor, and automatic LED/ring feedback.
 #include <obs-frontend-api.h>
 #include <obs-module.h>
 #include <QCheckBox>
@@ -48,7 +48,7 @@ static QPushButton *g_learnBtn = nullptr;
 static QCheckBox *g_chkAll = nullptr;
 static QComboBox *g_combo = nullptr, *g_profCombo = nullptr;
 static std::vector<Mapping> g_maps;
-static std::map<std::pair<int, int>, int> g_sent;  // (tipo,número) -> último valor enviado
+static std::map<std::pair<int, int>, int> g_sent;  // (type, number) -> last sent value
 static bool g_learn = false;
 static std::string g_mapPath, g_profDir, g_curProfile = "Default", g_settingsPath, g_wantPort, g_connectedPort;
 
@@ -75,13 +75,13 @@ static std::vector<Mapping> qtLoadMappings(const std::string &path) {
   std::vector<Mapping> v;
   QFile f(QString::fromUtf8(path.c_str()));
   if (!f.open(QIODevice::ReadOnly)) {
-    blog(LOG_WARNING, "[EasyMIDI] No se pudo abrir %s: %s", path.c_str(), f.errorString().toUtf8().constData());
+    blog(LOG_WARNING, "[EasyMIDI] Failed to open %s: %s", path.c_str(), f.errorString().toUtf8().constData());
     return v;
   }
   QJsonParseError err;
   QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
   if (err.error != QJsonParseError::NoError || !doc.isObject()) {
-    blog(LOG_WARNING, "[EasyMIDI] Error JSON en %s: %s", path.c_str(), err.errorString().toUtf8().constData());
+    blog(LOG_WARNING, "[EasyMIDI] JSON parse error in %s: %s", path.c_str(), err.errorString().toUtf8().constData());
     return v;
   }
   for (auto val : doc.object().value("mappings").toArray()) {
@@ -145,7 +145,7 @@ static void saveMaps() {
   root["mappings"] = arr;
   QFile f(QString::fromUtf8(g_mapPath.c_str()));
   if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-    blog(LOG_WARNING, "[EasyMIDI] No se pudo guardar %s: %s", g_mapPath.c_str(), f.errorString().toUtf8().constData());
+    blog(LOG_WARNING, "[EasyMIDI] Failed to save %s: %s", g_mapPath.c_str(), f.errorString().toUtf8().constData());
     return;
   }
   f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
@@ -249,18 +249,18 @@ static obs_source_t *findTbarTransition(const std::string &configuredName) {
 
 // ---- Estado de transiciones y T-Bar
 static bool g_tbarSynced = false;
-static bool g_tbarFlip = false;       // el fader físico va y vuelve: alternamos sentido para avanzar siempre 0->1023
-static bool g_tbarDone = false;       // histéresis en el extremo al terminar
-static bool g_tbarActive = false;     // T-Bar actualmente tomado
-static bool g_tbarFinishing = false;  // cierre/cancelación en curso (esperando restaurar transición original)
+static bool g_tbarFlip = false;       // physical fader moves back and forth: alternate direction so each pass goes 0->1023
+static bool g_tbarDone = false;       // end-of-travel hysteresis
+static bool g_tbarActive = false;     // T-Bar currently engaged
+static bool g_tbarFinishing = false;  // T-Bar finish/cancel in progress
 static bool g_transitioning = false;
 static std::string g_qPreview, g_qProgram;
-static std::string g_savedTransition;  // transición original de OBS antes de tocar el T-Bar
+static std::string g_savedTransition;  // original OBS transition before engaging the T-Bar
 static std::string g_tbarOldProg, g_tbarNewProg;
 static QTimer *g_transTimer = nullptr, *g_fbFast = nullptr, *g_fbSlow = nullptr;
 
 static void refreshFeedback();
-static void requestRefresh() {  // agrupa ráfagas; el segundo disparo re-afirma los LED
+static void requestRefresh() {  // coalesce bursts; second shot re-affirms LEDs
   if (g_fbFast && !g_fbFast->isActive()) g_fbFast->start(25);
   if (g_fbSlow) g_fbSlow->start(250);
 }
@@ -350,7 +350,7 @@ static void moveTbar(const Mapping &m, int rawMidi) {
 
   int v = g_tbarFlip ? (127 - rawMidi) : rawMidi;
   if (g_tbarDone) {
-    if (v <= 2) return;  // histéresis en el extremo al invertir dirección
+    if (v <= 2) return;  // end-of-travel hysteresis when reversing direction
     g_tbarDone = false;
   }
 
@@ -359,7 +359,7 @@ static void moveTbar(const Mapping &m, int rawMidi) {
     obs_source_t *tbarTrans = findTbarTransition(m.target);
     if (!tbarTrans) return;
 
-    // Guarda la transición original de OBS y las escenas exactas antes de empezar
+    // Save original OBS transition and exact scenes before starting
     if (g_savedTransition.empty()) {
       std::string cur = currentTransitionName();
       g_savedTransition = (cur == "Cut") ? obs_source_get_name(tbarTrans) : cur;
@@ -406,9 +406,9 @@ static void moveTbar(const Mapping &m, int rawMidi) {
   }
 }
 
-static float volToUnit(float mul) { return std::cbrt(mul); }  // curva cúbica de fader tipo OBS
+static float volToUnit(float mul) { return std::cbrt(mul); }  // OBS-style cubic fader curve
 
-// ---- Ejecutar una acción
+// ---- Execute mapped action
 static void execute(const Mapping &m, const MidiEvent &e) {
   if (m.action == "volume") {
     if (m.target.empty() || e.msg != "cc") return;
@@ -443,7 +443,7 @@ static void execute(const Mapping &m, const MidiEvent &e) {
   }
 }
 
-// ---- Feedback automático (LEDs / anillos)
+// ---- Automatic feedback (LEDs / encoder rings)
 static bool safeSendMidi(bool note, int number, int value) {
   if (!g_dev || !g_midi || g_connectedPort.empty()) return false;
   try {
@@ -451,9 +451,9 @@ static bool safeSendMidi(bool note, int number, int value) {
     else g_midi->sendCC(g_dev->default_channel, number, value);
     return true;
   } catch (const std::exception &ex) {
-    blog(LOG_WARNING, "[EasyMIDI] Error enviando MIDI: %s", ex.what());
+    blog(LOG_WARNING, "[EasyMIDI] MIDI send error: %s", ex.what());
   } catch (...) {
-    blog(LOG_WARNING, "[EasyMIDI] Error desconocido enviando MIDI");
+    blog(LOG_WARNING, "[EasyMIDI] Unknown MIDI send error");
   }
   g_midi->close();
   g_connectedPort.clear();
@@ -463,7 +463,7 @@ static bool safeSendMidi(bool note, int number, int value) {
 
 static bool sendOnce(int type, int number, int value, bool note) {
   auto key = std::make_pair(type, number);
-  if (type == 1) {  // anillos de encoder: solo si cambia
+  if (type == 1) {  // encoder rings: send only on change
     auto it = g_sent.find(key);
     if (it != g_sent.end() && it->second == value) return true;
     g_sent[key] = value;
@@ -508,7 +508,7 @@ static void clearAllLeds() {
     if (c.led && !safeSendMidi(true, c.led->number, 0)) return;
 }
 
-// ---- Tabla de mapeos
+// ---- Mapping table
 static QString controlText(const Control &c) {
   QString base = QString::fromStdString(c.label);
   const std::string &id = c.id;
@@ -595,7 +595,7 @@ static void addMapping(const Control &c) {
   g_table->selectRow((int)g_maps.size() - 1);
 }
 
-// ---- MIDI entrante (hilo RtMidi -> Qt)
+// ---- Incoming MIDI (RtMidi thread -> Qt UI thread)
 static void onMidi(const MidiEvent &e) {
   QMetaObject::invokeMethod(g_dock, [e]() {
     if (!g_dev) return;
@@ -665,7 +665,7 @@ bool obs_module_load(void) {
   if (const char *e = getenv("EASYMIDI_DEVICES")) dir = e;
   else if (char *p = obs_module_file("devices")) { dir = p; bfree(p); }
   if (!dir.empty()) try { g_profiles = loadProfiles(dir); } catch (...) {}
-  blog(LOG_INFO, "[EasyMIDI] %zu perfiles de dispositivo cargados desde %s", g_profiles.size(), dir.c_str());
+  blog(LOG_INFO, "[EasyMIDI] Loaded %zu device profile(s) from %s", g_profiles.size(), dir.c_str());
 
   if (char *p = obs_module_config_path("mappings.json")) {
     std::string legacyPath = p;
@@ -681,7 +681,7 @@ bool obs_module_load(void) {
     }
     g_mapPath = profilePath(g_curProfile);
     if (QFile::exists(QString::fromUtf8(g_mapPath.c_str()))) g_maps = qtLoadMappings(g_mapPath);
-    blog(LOG_INFO, "[EasyMIDI] Perfil '%s': %zu mapeos; último dispositivo: '%s'",
+    blog(LOG_INFO, "[EasyMIDI] Profile '%s': %zu mapping(s); last device: '%s'",
          g_curProfile.c_str(), g_maps.size(), g_wantPort.c_str());
   }
 
@@ -844,7 +844,7 @@ bool obs_module_load(void) {
     static int tick = 0;
     ++tick;
     if (!g_connectedPort.empty() && tick % 5 == 0) {
-      // Verificar cada ~1.5 s si el dispositivo USB sigue presente
+      // Check every ~1.5 s whether the USB device is still present
       bool alive = false;
       for (auto &n : g_midi->inputs()) if (n == g_connectedPort) { alive = true; break; }
       if (!alive) {

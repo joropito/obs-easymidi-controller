@@ -13,5 +13,5 @@ def layer(name,enc_cc,push,btn,fader):
 layer("A",1,0,8,9)
 layer("B",11,24,32,10)
 p={"id":"behringer-x-touch-mini","name":"BEHRINGER X-TOUCH MINI","match":["X-TOUCH MINI"],
-"setup_hint":"Usar modo Standard (no MC).","default_channel":11,"layers":["A","B"],"controls":C}
+"setup_hint":"Use Standard mode (not MC).","default_channel":11,"layers":["A","B"],"controls":C}
 json.dump(p,open("data/devices/behringer-x-touch-mini.json","w"),indent=1,ensure_ascii=False)

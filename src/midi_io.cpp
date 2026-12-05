@@ -66,7 +66,7 @@ void MidiIO::close(bool deviceLost) {
     if (in_) {
       if (deviceLost) {
         in_->cancelCallback();
-        in_.release();  // evita midiInClose sobre handle USB ya invalidado por Windows
+        in_.release();  // avoid midiInClose on a USB handle already invalidated by Windows
       } else {
         if (in_->isPortOpen()) { in_->cancelCallback(); in_->closePort(); }
         in_.reset();
